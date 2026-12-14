@@ -1,0 +1,19 @@
+{
+ "outline": null,
+ "overlays": [],
+ "backdrop": {
+  "title": "Pixel Palace",
+  "background": "#2a2622",
+  "floors": [
+   {
+    "id": "ground",
+    "name": "Ground Floor",
+    "image": "plans/ground.png"
+   }
+  ],
+  "scale": {
+   "across": 120,
+   "unit": "ft"
+  }
+ }
+}

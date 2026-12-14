@@ -1,0 +1,210 @@
+{
+  "purpose": "heritage",
+  "version": 4,
+  "layout": "magazine",
+  "timeZone": "America/New_York",
+  "look": {
+    "style": "evening",
+    "theme": "evening",
+    "type": "poster",
+    "hero": "full",
+    "corners": "soft",
+    "primary": "",
+    "accent": "",
+    "bg": "",
+    "paper": "",
+    "banner": "",
+    "logo": ""
+  },
+  "text": {
+    "brand": "{place}",
+    "brandSub": "",
+    "heroEyebrow": "Sample arcade \u00b7 made-up games",
+    "heroTitle": "Pixel Palace Arcade",
+    "heroSub": "A test site: 48 invented games on one floor plan. Search them, or find them on the map.",
+    "heroBlurb": "",
+    "visitTitle": "Hours and info",
+    "admission": "",
+    "hoursNote": "",
+    "ctaMap": "Explore the Floor",
+    "ctaEx": "See the exhibits",
+    "address": "",
+    "phone": "",
+    "email": "",
+    "mail": "",
+    "mapEyebrow": "The floor",
+    "mapTitle": "Where every game is",
+    "mapSub": "Explore the floor plan. Rows open to show their games.",
+    "discoverTitle": "Places to discover",
+    "navMap": "Explore",
+    "exploreBtn": "Explore the map",
+    "placesEyebrow": "Explore",
+    "placesTitle": "Take a look inside",
+    "placesSub": "Pick a place, then press Explore to walk through it.",
+    "toursTitle": "Walk it your way",
+    "toursSub": "Pick a tour and the map leads the way.",
+    "exEyebrow": "Exhibits",
+    "exTitle": "What you'll see",
+    "exSub": "",
+    "whatsOn": "What's on",
+    "eventsTitle": "Tournaments and events",
+    "eventsSub": "",
+    "storiesEyebrow": "Stories",
+    "storiesTitle": "Stories",
+    "storiesSub": "The people, places and moments that made {place}.",
+    "supEyebrow": "Support",
+    "supTitle": "Help keep {place} going",
+    "c1h": "Volunteer",
+    "c1p": "",
+    "c2h": "Donate",
+    "c2p": "",
+    "c3h": "Spread the word",
+    "c3p": "",
+    "contactTitle": "Get in touch",
+    "contactBody": "",
+    "footer": "\u00a9 {place}"
+  },
+  "hours": [
+    {
+      "day": "Monday",
+      "closed": true,
+      "open": "10:00",
+      "close": "16:00"
+    },
+    {
+      "day": "Tuesday",
+      "closed": true,
+      "open": "10:00",
+      "close": "16:00"
+    },
+    {
+      "day": "Wednesday",
+      "closed": true,
+      "open": "10:00",
+      "close": "16:00"
+    },
+    {
+      "day": "Thursday",
+      "closed": true,
+      "open": "10:00",
+      "close": "16:00"
+    },
+    {
+      "day": "Friday",
+      "closed": true,
+      "open": "10:00",
+      "close": "16:00"
+    },
+    {
+      "day": "Saturday",
+      "closed": true,
+      "open": "10:00",
+      "close": "16:00"
+    },
+    {
+      "day": "Sunday",
+      "closed": true,
+      "open": "10:00",
+      "close": "16:00"
+    }
+  ],
+  "closures": [],
+  "places": [],
+  "blocks": [
+    {
+      "id": "B1",
+      "type": "hero",
+      "withHours": false,
+      "noMenu": true,
+      "second": "B12",
+      "secondWords": "Find a Game"
+    },
+    {
+      "id": "B12",
+      "type": "search",
+      "eyebrow": "Games",
+      "title": "Find a Game",
+      "sub": "",
+      "placeholder": "Search by name, maker or year",
+      "cats": [
+        "PIN",
+        "RAC",
+        "FGT",
+        "CLA"
+      ],
+      "chips": true,
+      "before": "az",
+      "menu": "Games"
+    },
+    {
+      "id": "B90",
+      "type": "map",
+      "count": 6,
+      "categories": [
+        "PIN",
+        "RAC",
+        "FGT",
+        "CLA"
+      ],
+      "menu": "The Floor",
+      "mapTheme": "day"
+    },
+    {
+      "id": "B2",
+      "type": "whatsOn"
+    },
+    {
+      "id": "B3",
+      "type": "hours"
+    },
+    {
+      "id": "B9",
+      "type": "events"
+    },
+    {
+      "id": "B10",
+      "type": "cards",
+      "eyebrow": "Play more",
+      "title": "Memberships, parties and tournaments",
+      "sub": "",
+      "buttons": [],
+      "cards": [
+        {
+          "title": "Memberships",
+          "text": "Made-up sample text.",
+          "button": "",
+          "link": "",
+          "photo": ""
+        },
+        {
+          "title": "Birthday Parties",
+          "text": "Made-up sample text.",
+          "button": "",
+          "link": "",
+          "photo": ""
+        },
+        {
+          "title": "Tournaments",
+          "text": "Made-up sample text.",
+          "button": "",
+          "link": "",
+          "photo": ""
+        }
+      ],
+      "menu": "Play More"
+    },
+    {
+      "id": "B11",
+      "type": "contact"
+    }
+  ],
+  "map": {
+    "exhibitsFolder": "main",
+    "exhibits": "",
+    "tours": true
+  },
+  "link": {
+    "label": "",
+    "url": ""
+  }
+}
