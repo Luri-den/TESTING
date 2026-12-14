@@ -1,0 +1,79 @@
+KEY,VALUE
+PLACE,
+HEADER,Explore {PLACE}
+TAB_TITLE,Explore {PLACE}
+BAR_COLOR,#0B7A75
+CENTER_LAT,
+CENTER_LNG,
+ZOOM,
+BOUNDS_WEST,
+BOUNDS_SOUTH,
+BOUNDS_EAST,
+BOUNDS_NORTH,
+MIN_ZOOM,
+MAX_ZOOM,
+FIT_TO_MARKERS,yes
+PASSPORT,no
+PASSPORT_RANKS,yes
+PRIZES,yes
+YEAR_SLIDER,no
+OVERLAY_SLIDER,no
+AERIAL_BUTTON,yes
+MAPS_LINK,yes
+LAYOUT_STYLE,
+EVENT_BUTTON,About
+EVENT_TITLE,About This Map
+EVENT_TEXT,"Tap a place. Its card slides up from the bottom. Tap or drag the triangle up for more, or down to close it.
+
+Filter by category. Tap a category at the top to hide or show it; tap All to bring them all back.
+
+Day or night. The moon and sun button switches between Day and Night Modes. The map remembers your choice.
+
+Change the map. The layers button switches between the standard map, a topographic map and aerial photos.
+
+Share a place. Open a place and tap Share. The link takes your friend straight to it."
+WELCOME_THEME,
+WELCOME_TEXT,Welcome to|{PLACE}
+BAR_STYLE,
+SEARCH_WIDTH,50
+SEARCH_WIDTH_PHONE,50
+BOTTOM_ON,
+MAP_TONE,standard
+PASSPORT_STYLE,ring
+RING_COLOR,#F59E0B
+RING_TRACK,#C0C0C0
+RING_TEXT,#0B7A75
+INTRO_STYLE,spin
+INTRO_FEATURES,mixed
+INTRO_CARD,
+FONT_BODY,
+FONT_HEAD,
+LAYOUT_TOP,"search,daynight"
+LAYOUT_MORE,"share,list,legend,offline,about"
+LAYOUT_OFF,
+LAYOUT_BOTTOM,
+LAYOUT_FLOAT,
+ZOOM_POS,top
+PASSPORT_GRAND_RANK,
+TIME_ZONE,
+LAYOUT_TOP2,"tags,categories"
+LAYOUT_TOP3,"happenings,tours"
+LAYOUT_RIGHT,"near,passport,oldmaps,mapstyle,home,more"
+LAYOUT_LEFT,
+CATEGORY_STYLE,chips
+BADGE,
+BADGE_STYLE,filled
+BADGE_TEXT,
+BADGE_ICON,
+BADGE_LOGO,
+GROUP_SHAPE,
+SHOW_MEMBERS,tap
+LOCAL_IMAGERY_URL,
+LOCAL_IMAGERY_CREDIT,
+LOCAL_IMAGERY_MINZOOM,
+MEMORY_LINK,
+NEAR_ME,yes
+UNITS,mi
+WELCOME,yes
+WELCOME_GIF,
+PHOTO_MARKERS,yes
