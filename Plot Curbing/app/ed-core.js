@@ -177,12 +177,13 @@
   ED.useOwnMap = ED.useOwnMap || (async (file, floorName) => {
     let blob = file, ext = (file.name.split(".").pop() || "png").toLowerCase();
     if (!/svg/.test(file.type) && ext !== "svg") { const r = await ED.shrinkPhoto(file, 4096, 0); blob = r.main; ext = r.ext; }
-    const name = "plans/" + (slug(file.name.replace(/\.[^.]+$/, "")) || "map") + "." + ext;
+    const base = "plans/" + (slug(file.name.replace(/\.[^.]+$/, "")) || "map"), floors = ((ED.data.map || {}).backdrop || {}).floors || [];
+    const name = floors.some(x => x.image === base + "." + ext) ? base + "-" + Date.now().toString(36).slice(-5) + "." + ext : base + "." + ext;
     ED.addPending(ED.mediaDir() + name, blob);
     ED.change("map.json", f => {
       f.data = f.data || {}; const b = f.data.backdrop = f.data.backdrop || { title: "", background: "#F4F1EA", floors: [] }; b.floors = b.floors || [];
       const hit = floorName && b.floors.find(x => String(x.name).toLowerCase() === String(floorName).toLowerCase());
-      if (hit) hit.image = name; else b.floors.push({ id: "floor" + (b.floors.length + 1), name: floorName || (b.floors.length ? "Floor " + (b.floors.length + 1) : "Ground Floor"), image: name });
+      if (hit) { if (hit.image !== name) ED.dropPending(ED.mediaDir() + hit.image); hit.image = name; } else b.floors.push({ id: "floor" + (b.floors.length + 1), name: floorName || (b.floors.length ? "Floor " + (b.floors.length + 1) : "Ground Floor"), image: name });
     }, "your own map");
   });
   const asFile = plan => new File([plan.blob], (ED.slug(plan.name || "floor") || "floor") + ".png", { type: "image/png" });
@@ -299,6 +300,8 @@
     const tx = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction("files", mode); const s = t.objectStore("files"); const out = fn(s); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }));
     return { put: (k, v) => tx("readwrite", s => s.put(v, k)).catch(() => {}), del: k => tx("readwrite", s => s.delete(k)).catch(() => {}), all: () => open().then(db => new Promise(res => { const out = []; const t = db.transaction("files"); const c = t.objectStore("files").openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { out.push([cur.key, cur.value]); cur.continue(); } else res(out); }; c.onerror = () => res([]); })).catch(() => []) };
   })();
+  // a picture replaced before it was ever published doesn't need publishing
+  ED.dropPending = function (path) { if (!PENDING.has(path)) return; PENDING.delete(path); if (URLS.has(path)) { URL.revokeObjectURL(URLS.get(path)); URLS.delete(path); } idb.del(path); updateCount(); };
   ED.addPending = function (path, blob) { PENDING.set(path, blob); if (URLS.has(path)) URL.revokeObjectURL(URLS.get(path)); URLS.delete(path); idb.put(path, blob); updateCount(); };
   // where a media file can be seen right now: a fresh upload's in-browser copy, or the published file
   ED.mediaSrc = function (file, folder) {

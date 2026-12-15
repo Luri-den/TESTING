@@ -47,9 +47,10 @@
   // pictures on the map: the old map being pinned, or the indoor plan
   const imgCache = {};
   async function picture(file, folder) {
-    const key = (folder || "") + file;
-    if (imgCache[key]) return imgCache[key];
+    // remembered by where the picture is right now: a new upload under the same name gets a new address, so it's read again
     const src = /^(https?:)?\/\//.test(file) ? file : ED.mediaSrc(file.replace(/^overlays\//, ""), folder);
+    const key = src || (folder || "") + file;
+    if (imgCache[key]) return imgCache[key];
     const p = (async () => {
       let url = src;
       if (/\.svg(\?|$)/i.test(file)) {          // drawings are painted to a picture first
@@ -277,12 +278,14 @@
     if (!file) return;
     let blob = file, ext = (file.name.split(".").pop() || "png").toLowerCase();
     if (!/svg/.test(file.type) && ext !== "svg") { const r = await ED.shrinkPhoto(file, 4096, 0); blob = r.main; ext = r.ext; }
-    const name = "plans/" + (ED.slug(file.name.replace(/\.[^.]+$/, "")) || "map") + "." + ext;
+    const base = "plans/" + (ED.slug(file.name.replace(/\.[^.]+$/, "")) || "map"), floors = (mapData().backdrop || {}).floors || [];
+    const taken = p => floors.some(f => f.image === p);
+    const name = taken(base + "." + ext) ? base + "-" + Date.now().toString(36).slice(-5) + "." + ext : base + "." + ext;
     ED.addPending(ED.mediaDir() + name, blob);
     set(b => {
       b.floors = b.floors || [];
       const hit = floorName && b.floors.find(f => String(f.name).toLowerCase() === String(floorName).toLowerCase());
-      if (hit) hit.image = name; else b.floors.push({ id: "floor" + (b.floors.length + 1), name: floorName || (b.floors.length ? "Floor " + (b.floors.length + 1) : "Ground Floor"), image: name });
+      if (hit) { if (hit.image !== name && ED.dropPending) ED.dropPending(ED.mediaDir() + hit.image); hit.image = name; } else b.floors.push({ id: "floor" + (b.floors.length + 1), name: floorName || (b.floors.length ? "Floor " + (b.floors.length + 1) : "Ground Floor"), image: name });
     }, "added floor");
     floorShown = (mapData().backdrop.floors || []).length - 1;
     ED.rerender(); setTimeout(() => { const c = (mapData().backdrop || {}).corners || ED.planCorners; if (c && ED.map) ED.map.fitBounds(ED.bounds(c), { padding: 30 }); }, 600);
