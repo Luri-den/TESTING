@@ -1,0 +1,56 @@
+ID,KIND,PART_OF,NAME,OTHER_NAMES,ADDRESS,YEAR_START,YEAR_END,LAT,LONG,CATEGORY,MAJOR,TEXT,BLURB,SOURCE,CREDIT,SERIES,ORDER,CHECKIN,RADIUS,INSIDE,FLOOR,ICON,ICON_COLOR,EFFECT,WEBSITE,PHONE,HOURS,ORG,SHAPE,SHOW_MEMBERS,STAFF_NOTE,TAGS
+Z-PIN,place,,Pinball Alley,,,,,0.0015375,-0.000225,PIN,,,12 games in a row.,,,,,,,,,,,,,,,,,,,
+PIN-01,place,Z-PIN,Comet Run,,,1985,,0.001275,-0.0023775,PIN,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1985. 1 player.",,,,,,,,,,,,,,,,,,,2P
+PIN-02,place,Z-PIN,Haunted Pier,,,1993,,0.001275,-0.0019575,PIN,,A made-up game for testing. Free play.,"Bluebird Games, 1993. 1 player.",,,,,,,,,,,,,,,,,,,2P
+PIN-03,place,Z-PIN,Space Ranch,,,1978,,0.001275,-0.0015375,PIN,,A made-up game for testing. Free play.,"Delta Arcade Works, 1978. Up to 4 players.",,,,,,,,,,,,,,,,,,,4P
+PIN-04,place,Z-PIN,Thunder Derby,,,2003,,0.001275,-0.0011175,PIN,,A made-up game for testing. Free play.,"Atomic Amusements, 2003. 1 player.",,,,,,,,,,,,,,,,,,,4P
+PIN-05,place,Z-PIN,Neon Knights,,,1986,,0.001275,-0.0006975,PIN,,A made-up game for testing. Free play.,"Bluebird Games, 1986. 1 player.",,,,,,,,,,,,,,,,,,,4P
+PIN-06,place,Z-PIN,Mermaid Cove,,,1984,,0.001275,-0.0002775,PIN,,A made-up game for testing. Free play.,"Atomic Amusements, 1984. Up to 4 players.",,,,,,,,,,,,,,,,,,,4P
+PIN-07,place,Z-PIN,Rocket Rally,,,2003,,0.001275,0.0001425,PIN,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 2003. 1 player.",,,,,,,,,,,,,,,,,,,
+PIN-08,place,Z-PIN,Circus Galaxy,,,1987,,0.001275,0.0005625,PIN,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1987. Up to 4 players.",,,,,,,,,,,,,,,,,,,4P
+PIN-09,place,Z-PIN,Volcano Valley,,,1980,,0.001275,0.0009825,PIN,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1980. Up to 4 players.",,,,,,,,,,,,,,,,,,,2P
+PIN-10,place,Z-PIN,Jungle Gems,,,1994,,0.001275,0.0014025,PIN,,A made-up game for testing. Free play.,"Bluebird Games, 1994. 1 player.",,,,,,,,,,,,,,,,,,,
+PIN-11,place,Z-PIN,Robot Rodeo,,,1993,,0.001275,0.0018225,PIN,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1993. 1 player.",,,,,,,,,,,,,,,,,,,4P
+PIN-12,place,Z-PIN,Wizard Tower,,,1978,,0.001275,0.0022425,PIN,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1978. Up to 4 players.",,,,,,,,,,,,,,,,,,,4P
+Z-RAC,place,,Racing Row,,,,,0.00075,-0.000225,RAC,,,12 games in a row.,,,,,,,,,,,,,,,,,,,
+RAC-01,place,Z-RAC,Turbo Lane,,,2002,,0.0004875,-0.0023775,RAC,,A made-up game for testing. Free play.,"Bluebird Games, 2002. 1 or 2 players.",,,,,,,,,,,,,,,,,,,2P
+RAC-02,place,Z-RAC,Desert Drift,,,1997,,0.0004875,-0.0019575,RAC,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1997. 1 or 2 players.",,,,,,,,,,,,,,,,,,,2P
+RAC-03,place,Z-RAC,Midnight Highway,,,1983,,0.0004875,-0.0015375,RAC,,A made-up game for testing. Free play.,"Bluebird Games, 1983. 1 or 2 players.",,,,,,,,,,,,,,,,,,,4P
+RAC-04,place,Z-RAC,Coastline Cruiser,,,2003,,0.0004875,-0.0011175,RAC,,A made-up game for testing. Free play.,"Atomic Amusements, 2003. 1 player.",,,,,,,,,,,,,,,,,,,2P
+RAC-05,place,Z-RAC,Super Sprint 3000,SS3000,,1992,,0.0004875,-0.0006975,RAC,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1992. Up to 4 players.",,,,,,,,,,,,,,,,,,,2P
+RAC-06,place,Z-RAC,Alpine Rush,,,2000,,0.0004875,-0.0002775,RAC,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 2000. 1 player.",,,,,,,,,,,,,,,,,,,
+RAC-07,place,Z-RAC,Harbor Racer,,,1980,,0.0004875,0.0001425,RAC,,A made-up game for testing. Free play.,"Delta Arcade Works, 1980. 1 player.",,,,,,,,,,,,,,,,,,,2P
+RAC-08,place,Z-RAC,Lightning Laps,,,1986,,0.0004875,0.0005625,RAC,,A made-up game for testing. Free play.,"Bluebird Games, 1986. 1 or 2 players.",,,,,,,,,,,,,,,,,,,2P
+RAC-09,place,Z-RAC,Canyon Chase,,,2001,,0.0004875,0.0009825,RAC,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 2001. Up to 4 players.",,,,,,,,,,,,,,,,,,,
+RAC-10,place,Z-RAC,Street Fever,,,1988,,0.0004875,0.0014025,RAC,,A made-up game for testing. Free play.,"Atomic Amusements, 1988. 1 player.",,,,,,,,,,,,,,,,,,,
+RAC-11,place,Z-RAC,Rally Kings,,,1986,,0.0004875,0.0018225,RAC,,A made-up game for testing. Free play.,"Bluebird Games, 1986. 1 player.",,,,,,,,,,,,,,,,,,,4P
+RAC-12,place,Z-RAC,Grand Circuit,,,1983,,0.0004875,0.0022425,RAC,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1983. 1 or 2 players.",,,,,,,,,,,,,,,,,,,2P
+Z-FGT,place,,Fighting Pit,,,,,-3.75e-05,-0.000225,FGT,,,12 games in a row.,,,,,,,,,,,,,,,,,,,
+FGT-01,place,Z-FGT,Iron Fist Arena,,,1979,,-0.0003,-0.0023775,FGT,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1979. Up to 4 players.",,,,,,,,,,,,,,,,,,,2P
+FGT-02,place,Z-FGT,Dragon Duel,,,1987,,-0.0003,-0.0019575,FGT,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1987. 1 player.",,,,,,,,,,,,,,,,,,,4P
+FGT-03,place,Z-FGT,Shadow Clash,,,1987,,-0.0003,-0.0015375,FGT,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1987. 1 player.",,,,,,,,,,,,,,,,,,,2P
+FGT-04,place,Z-FGT,Steel Tempest,,,1997,,-0.0003,-0.0011175,FGT,,A made-up game for testing. Free play.,"Atomic Amusements, 1997. 1 or 2 players.",,,,,,,,,,,,,,,,,,,
+FGT-05,place,Z-FGT,Thunder Brawl,,,1992,,-0.0003,-0.0006975,FGT,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1992. 1 player.",,,,,,,,,,,,,,,,,,,4P
+FGT-06,place,Z-FGT,Crimson Blade,,,1990,,-0.0003,-0.0002775,FGT,,A made-up game for testing. Free play.,"Bluebird Games, 1990. 1 or 2 players.",,,,,,,,,,,,,,,,,,,2P
+FGT-07,place,Z-FGT,Battle Monks,,,1989,,-0.0003,0.0001425,FGT,,A made-up game for testing. Free play.,"Atomic Amusements, 1989. 1 or 2 players.",,,,,,,,,,,,,,,,,,,
+FGT-08,place,Z-FGT,Kaiju Kombat,,,1989,,-0.0003,0.0005625,FGT,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1989. 1 or 2 players.",,,,,,,,,,,,,,,,,,,2P
+FGT-09,place,Z-FGT,Ninja Storm,,,1992,,-0.0003,0.0009825,FGT,,A made-up game for testing. Free play.,"Bluebird Games, 1992. 1 or 2 players.",,,,,,,,,,,,,,,,,,,
+FGT-10,place,Z-FGT,Last Warrior,,,1981,,-0.0003,0.0014025,FGT,,A made-up game for testing. Free play.,"Atomic Amusements, 1981. 1 player.",,,,,,,,,,,,,,,,,,,2P
+FGT-11,place,Z-FGT,Fury Road Fighters,,,2001,,-0.0003,0.0018225,FGT,,A made-up game for testing. Free play.,"Bluebird Games, 2001. Up to 4 players.",,,,,,,,,,,,,,,,,,,
+FGT-12,place,Z-FGT,Tiger Rumble,,,1997,,-0.0003,0.0022425,FGT,,A made-up game for testing. Free play.,"Atomic Amusements, 1997. Up to 4 players.",,,,,,,,,,,,,,,,,,,2P
+Z-CLA,place,,Golden Age Classics,,,,,-0.000825,-0.000225,CLA,,,12 games in a row.,,,,,,,,,,,,,,,,,,,
+CLA-01,place,Z-CLA,Pixel Muncher,,,1996,,-0.0010875,-0.0023775,CLA,,A made-up game for testing. Free play.,"Bluebird Games, 1996. 1 or 2 players.",,,,,,,,,,,,,,,,,,,2P
+CLA-02,place,Z-CLA,Star Guardian,,,1981,,-0.0010875,-0.0019575,CLA,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1981. 1 or 2 players.",,,,,,,,,,,,,,,,,,,
+CLA-03,place,Z-CLA,Barrel Jumper,,,1993,,-0.0010875,-0.0015375,CLA,,A made-up game for testing. Free play.,"Bluebird Games, 1993. 1 player.",,,,,,,,,,,,,,,,,,,2P
+CLA-04,place,Z-CLA,Cosmic Defender,,,1991,,-0.0010875,-0.0011175,CLA,,A made-up game for testing. Free play.,"Delta Arcade Works, 1991. 1 player.",,,,,,,,,,,,,,,,,,,
+CLA-05,place,Z-CLA,Frog Crossing,,,1991,,-0.0010875,-0.0006975,CLA,,A made-up game for testing. Free play.,"Delta Arcade Works, 1991. 1 player.",,,,,,,,,,,,,,,,,,,2P
+CLA-06,place,Z-CLA,Brick Breaker,,,1984,,-0.0010875,-0.0002775,CLA,,A made-up game for testing. Free play.,"Delta Arcade Works, 1984. 1 player.",,,,,,,,,,,,,,,,,,,2P
+CLA-07,place,Z-CLA,Galaxy Swarm,,,1979,,-0.0010875,0.0001425,CLA,,A made-up game for testing. Free play.,"Cobalt Coin-Op, 1979. 1 or 2 players.",,,,,,,,,,,,,,,,,,,
+CLA-08,place,Z-CLA,Pipe Patrol,,,1994,,-0.0010875,0.0005625,CLA,,A made-up game for testing. Free play.,"Bluebird Games, 1994. 1 player.",,,,,,,,,,,,,,,,,,,2P
+CLA-09,place,Z-CLA,Moon Lander,,,1986,,-0.0010875,0.0009825,CLA,,A made-up game for testing. Free play.,"Bluebird Games, 1986. 1 or 2 players.",,,,,,,,,,,,,,,,,,,2P
+CLA-10,place,Z-CLA,Maze Hunter,,,1988,,-0.0010875,0.0014025,CLA,,A made-up game for testing. Free play.,"Atomic Amusements, 1988. Up to 4 players.",,,,,,,,,,,,,,,,,,,2P
+CLA-11,place,Z-CLA,Bubble Pop,,,1998,,-0.0010875,0.0018225,CLA,,A made-up game for testing. Free play.,"Atomic Amusements, 1998. 1 or 2 players.",,,,,,,,,,,,,,,,,,,2P
+CLA-12,place,Z-CLA,Tank Command,,,1980,,-0.0010875,0.0022425,CLA,,A made-up game for testing. Free play.,"Delta Arcade Works, 1980. 1 player.",,,,,,,,,,,,,,,,,,,
+F-SNA,place,,Snack Bar,,,,,0.0009375,0.0024375,FAC,,,,,,,,,,,,,,,,,,,,,,
+F-RES,place,,Restrooms,,,,,0.0001875,0.0024375,FAC,,,,,,,,,,,,,,,,,,,,,,
+F-PRI,place,,Prize Counter,,,,,-0.0005625,0.0024375,FAC,,,,,,,,,,,,,,,,,,,,,,

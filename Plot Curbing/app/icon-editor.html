@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Icon Editor</title>
+<style>
+  :root{
+    --ink:#1a202c; --muted:#6b7280; --line:#d7dde5;
+    --bg:#eef1f5; --panel:#fff; --accent:#2b6cb0;
+    --danger:#b42318; --warn:#7a5c00; --ok:#2f855a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font:14px system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  body{display:flex;flex-direction:column}
+
+  header{
+    background:#fff;border-bottom:1px solid var(--line);
+    padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  }
+  header h1{font-size:15px;margin:0}
+  header .grow{flex:1}
+  button{font:inherit;padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f6f8fb}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.primary:hover{background:#245a94}
+  button.danger{background:#fff5f5;border-color:#f3c2c2;color:var(--danger)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+
+  main{
+    flex:1;display:grid;
+    grid-template-columns:220px 1fr;
+    min-height:0;
+  }
+
+  /* ---------- left list ---------- */
+  #library{
+    background:#fff;border-right:1px solid var(--line);
+    overflow:auto;padding:10px 8px;
+  }
+  #library h2{
+    font-size:11px;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--muted);margin:8px 6px 6px;font-weight:700;
+  }
+  .icn-row{
+    display:flex;align-items:center;gap:10px;
+    padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px;
+  }
+  .icn-row:hover{background:#f4f7fb}
+  .icn-row.sel{background:#e6effa;font-weight:600}
+  .icn-row .swatch{
+    width:32px;height:32px;flex:none;
+    border:1px solid var(--line);border-radius:6px;background:#fbfcfe;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .icn-row .swatch svg{width:24px;height:24px}
+  .icn-row .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .icn-row .badge{
+    font-size:10px;padding:1px 6px;border-radius:999px;
+    background:#eef3fb;color:var(--accent);font-weight:600;
+    text-transform:uppercase;letter-spacing:.04em;
+  }
+  .icn-row .badge.builtin{background:#f0f0f0;color:#666}
+
+  /* ---------- right pane ---------- */
+  #pane{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+  #pane-header{
+    background:#fff;border-bottom:1px solid var(--line);
+    padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  }
+  #pane-header label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;display:block;margin-bottom:3px}
+  #pane-header input{
+    font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;
+  }
+  #pane-header .field{display:flex;flex-direction:column}
+  #pane-header .field input{min-width:180px}
+  #pane-header .grow{flex:1}
+
+  #tabs{
+    display:flex;gap:0;border-bottom:1px solid var(--line);background:#fff;
+  }
+  #tabs button{
+    border:0;border-bottom:3px solid transparent;border-radius:0;
+    padding:10px 18px;font-weight:600;color:var(--muted);background:transparent;
+  }
+  #tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+
+  #body{flex:1;overflow:auto;display:grid;grid-template-columns:1fr 260px;min-height:0}
+  #editor{position:relative;background:#fbfcfe;overflow:hidden}
+  #editor-inner{position:absolute;inset:0;display:flex;flex-direction:column}
+
+  /* ---------- draw canvas ---------- */
+  #toolbar{
+    background:#fff;border-bottom:1px solid var(--line);
+    padding:8px 12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;
+  }
+  #toolbar .group{display:flex;gap:2px;align-items:center;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff}
+  #toolbar .group button{border:0;border-radius:0;padding:6px 10px;font-size:13px}
+  #toolbar .group button.on{background:var(--accent);color:#fff}
+  #toolbar .group button:hover:not(.on){background:#f4f7fb}
+  #toolbar label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  #toolbar input[type=color]{width:30px;height:26px;padding:0;border:1px solid var(--line);border-radius:4px;background:#fff;cursor:pointer}
+  #toolbar input[type=range]{width:80px}
+  #toolbar .grow{flex:1}
+
+  #canvas-wrap{
+    flex:1;display:flex;align-items:center;justify-content:center;
+    background:
+      linear-gradient(45deg,#eef1f5 25%,transparent 25%),
+      linear-gradient(-45deg,#eef1f5 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,#eef1f5 75%),
+      linear-gradient(-45deg,transparent 75%,#eef1f5 75%);
+    background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0;
+    padding:20px;overflow:auto;
+  }
+  #svg-canvas{
+    width:min(80%,520px);aspect-ratio:1;background:#fff;border:1px solid var(--line);
+    border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.06);
+    touch-action:none;
+  }
+  #svg-canvas.readonly{cursor:not-allowed;opacity:.7}
+  #svg-canvas .handle{fill:#fff;stroke:var(--accent);stroke-width:1.5;cursor:grab}
+  #svg-canvas .handle.sel{fill:var(--accent)}
+  #svg-canvas .shape{cursor:pointer}
+  #svg-canvas .shape.sel{filter:drop-shadow(0 0 0 var(--accent))}
+  #svg-canvas .shape-outline{fill:none;stroke:var(--accent);stroke-width:.5;stroke-dasharray:1,1;pointer-events:none}
+
+  /* ---------- code tab ---------- */
+  #code-wrap{flex:1;display:flex;flex-direction:column;padding:14px;gap:8px;min-height:0}
+  #code-input{
+    flex:1;width:100%;font:13px ui-monospace,SFMono-Regular,Menlo,monospace;
+    border:1px solid var(--line);border-radius:6px;padding:12px;background:#fff;
+    resize:none;min-height:200px;tab-size:2;
+  }
+  #code-msg{font-size:12px;min-height:18px}
+  #code-msg.err{color:var(--danger)}
+  #code-msg.ok{color:var(--ok)}
+
+  /* ---------- right side ---------- */
+  #side{
+    background:#fff;border-left:1px solid var(--line);
+    padding:14px;overflow:auto;
+  }
+  #side h3{
+    font-size:11px;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--muted);margin:0 0 8px;font-weight:700;
+  }
+  .preview-grid{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;
+  }
+  .preview-box{
+    border:1px solid var(--line);border-radius:6px;background:#fbfcfe;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:6px;aspect-ratio:1;
+  }
+  .preview-box svg{width:100%;height:100%}
+  .preview-box .size{font-size:10px;color:var(--muted);margin-top:2px}
+
+  .hint{
+    font-size:12px;color:var(--muted);line-height:1.5;
+    background:#fafbfc;border:1px solid var(--line);border-radius:6px;padding:8px 10px;
+  }
+  .hint b{color:var(--ink);font-weight:600}
+  .hint ul{margin:4px 0 0 16px;padding:0}
+  .hint li{margin:2px 0}
+
+  #banner{
+    padding:8px 12px;font-size:12px;border-bottom:1px solid var(--line);
+    background:#fff8e0;color:var(--warn);display:none;
+  }
+  #banner.on{display:block}
+
+  #toast{
+    position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);
+    background:#111827;color:#fff;padding:10px 16px;border-radius:8px;
+    font-size:13px;opacity:0;transition:opacity .18s, transform .18s;
+    pointer-events:none;max-width:80vw;text-align:center;
+  }
+  #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media(max-width:900px){
+    main{grid-template-columns:1fr}
+    #library{max-height:180px;border-right:0;border-bottom:1px solid var(--line)}
+    #body{grid-template-columns:1fr}
+    #side{border-left:0;border-top:1px solid var(--line)}
+  }
+
+  /* ---------- additions for the working editor ---------- */
+  [hidden]{display:none!important}
+  header .note{font-size:12px;color:var(--muted)}
+  button.go{background:#28a745;color:#fff;border-color:#28a745;font-weight:700}
+  button.go:hover{background:#218838}
+  #pane-header select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+  #pane-header input[readonly]{background:#f3f4f6;color:#555}
+  #pane-header .chk{flex-direction:row;align-items:center;gap:6px;padding-top:18px}
+  #pane-header .chk input{min-width:0!important;width:auto}
+  #code-wrap{position:absolute;inset:0}
+  #pane-header .chk label{margin:0;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);font-weight:400}
+  #usage{padding:6px 16px;font-size:12px;color:var(--muted);background:#fff;border-bottom:1px solid var(--line)}
+  #usage b{color:var(--ink)}
+  #svg-canvas{width:min(86%,560px)}
+  #svg-canvas .handle{fill:#fff;stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke;cursor:grab}
+  #svg-canvas .bbox{fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:4 3;vector-effect:non-scaling-stroke;pointer-events:none}
+  #svg-canvas .bounds{fill:none;stroke:#9aa3ad;stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke;pointer-events:none}
+  #svg-canvas .gridline{stroke:#e5e9ef;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
+  #svg-canvas .pen{fill:none;stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:none}
+  #svg-canvas.tool-pen,#svg-canvas.tool-rect,#svg-canvas.tool-circle{cursor:crosshair}
+  #svg-canvas.readonly{cursor:default;opacity:1}
+  #toolbar .tiny{padding:4px 8px;font-size:12px}
+  .preview-box.map{background:#fbfcfe}
+  .preview-box.map .disc{width:48px;height:48px;border-radius:50%;background:var(--c,#7B5EA7);border:3px solid #fff;box-shadow:0 0 0 1px #0003;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .preview-box.map .disc svg{width:34px;height:34px}
+  .preview-grid{grid-template-columns:repeat(2,1fr)}
+  #library .empty{padding:6px 10px;font-size:12px;color:#9aa3ad}
+  #svg-canvas .marquee{fill:rgba(0,114,178,.12);stroke:var(--accent);stroke-width:1;stroke-dasharray:3 2;vector-effect:non-scaling-stroke;pointer-events:none}
+  #svg-canvas .bbox.grp{stroke-dasharray:none;stroke-width:1.5}
+  #svg-canvas .handle.rad{fill:var(--accent);stroke:#fff;cursor:ew-resize}
+  #corner{width:90px;vertical-align:middle}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Icon Editor</h1>
+  <span class="note" id="fileNote">Loading the icons…</span>
+  <span class="grow"></span>
+  <button id="newBtn" type="button">+ New Icon</button>
+  <button id="dupeBtn" type="button" disabled>Duplicate</button>
+  <button id="deleteBtn" type="button" class="danger" disabled>Delete</button>
+  <button id="resetBtn" type="button" hidden>Discard all changes</button>
+  <button id="dlBtn" type="button" class="go" hidden disabled>Download</button>
+</header>
+
+<main>
+  <aside id="library">
+    <h2>Custom</h2>
+    <div id="customList"></div>
+    <h2>Built-in</h2>
+    <div id="builtinList"></div>
+  </aside>
+
+  <section id="pane">
+    <div id="pane-header">
+      <div class="field">
+        <label for="labelInput">Label</label>
+        <input id="labelInput" placeholder="e.g. Chicken">
+      </div>
+      <div class="field">
+        <label for="codeInput">Code</label>
+        <input id="codeInput" placeholder="e.g. chicken" style="min-width:140px">
+      </div>
+      <div class="field">
+        <label for="viewBoxInput">ViewBox</label>
+        <input id="viewBoxInput" placeholder="0 0 60 60" style="min-width:120px">
+      </div>
+      <div class="field">
+        <label for="sceneInput">Travel scenery</label>
+        <select id="sceneInput" title="Only used when this icon travels on a tour or sits on a passport stamp">
+          <option value="">None</option><option value="rail">Rail</option><option value="water">Water</option><option value="road">Road</option>
+        </select>
+      </div>
+      <div class="field chk"><input type="checkbox" id="puffInput"><label for="puffInput">Smoke puff</label></div>
+      <span class="grow"></span>
+      <button id="saveBtn" type="button" class="primary" disabled>Save icon</button>
+    </div>
+    <div id="usage"></div>
+
+    <div id="tabs">
+      <button type="button" data-tab="draw" class="on">Draw</button>
+      <button type="button" data-tab="code">Code</button>
+    </div>
+
+    <div id="banner"></div>
+
+    <div id="body">
+      <div id="editor">
+        <div id="editor-inner">
+          <div id="toolbar">
+            <div class="group">
+              <button type="button" data-tool="select" class="on" title="Select (V)">Select</button>
+              <button type="button" data-tool="pen" title="Pen (P)">Pen</button>
+              <button type="button" data-tool="rect" title="Rectangle (R)">Rect</button>
+              <button type="button" data-tool="circle" title="Circle (C)">Circle</button>
+              <button type="button" data-tool="erase" title="Erase (E): tap or drag across shapes to remove them">Erase</button>
+            </div>
+            <label>Fill <input type="color" id="fillColor" value="#333333"></label>
+            <label><input type="checkbox" id="noFill"> No fill</label>
+            <label>Stroke <input type="color" id="strokeColor" value="#000000"></label>
+            <label>Width <input type="range" id="strokeWidth" min="0" max="8" step="0.25" value="0"></label>
+            <label title="How round the corners of a rectangle are. A selected rectangle also has a round handle inside its top-left corner to drag.">Corners <input type="range" id="corner" min="0" max="50" step="1" value="0"> <span id="cornerVal">0%</span></label>
+            <label><input type="checkbox" id="snap" checked> Snap</label>
+            <span class="grow"></span>
+            <button type="button" id="fwdBtn" class="tiny" disabled title="Bring forward">Forward</button>
+            <button type="button" id="backBtn" class="tiny" disabled title="Send backward">Back</button>
+            <button type="button" id="undoBtn" disabled>Undo</button>
+            <button type="button" id="redoBtn" disabled>Redo</button>
+            <button type="button" id="delBtn" disabled>Delete shape</button>
+          </div>
+          <div id="canvas-wrap">
+            <svg id="svg-canvas" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+        </div>
+        <div id="code-wrap" hidden>
+          <textarea id="code-input" spellcheck="false" placeholder="Paste SVG inner markup here, or switch to Draw."></textarea>
+          <div id="code-msg"></div>
+        </div>
+      </div>
+
+      <aside id="side">
+        <h3>Preview</h3>
+        <div class="preview-grid">
+          <div class="preview-box"><div class="preview-svg" data-size="16"></div><div class="size">16 px</div></div>
+          <div class="preview-box"><div class="preview-svg" data-size="32"></div><div class="size">32 px</div></div>
+          <div class="preview-box"><div class="preview-svg" data-size="64"></div><div class="size">64 px</div></div>
+          <div class="preview-box map"><div class="disc"><span id="discSvg"></span></div><div class="size">on the map</div></div>
+        </div>
+        <h3>How it works</h3>
+        <div class="hint">
+          <b>Draw</b> edits straight-edged paths, rectangles, circles and ellipses. Anything else (curves, groups, transforms) is kept exactly as it is. You can still move it, recolor it, reorder it or delete it, and reshape it in <b>Code</b>.
+          <ul>
+            <li>Select: click a shape, drag it, drag its handles. Drag on an empty spot to draw a selection box around several shapes (hold Shift to add to the selection, or to add or remove one shape by clicking it). Ctrl+A selects everything. Selected shapes move, recolor, reorder and delete together. Arrow keys nudge. Delete removes.</li>
+            <li>Pen: click points. Click the first point to close. Double-click or Enter to finish an open line. Esc cancels. Hold Shift to keep a line straight, flat or at 45 degrees.</li>
+            <li>Rect / Circle: click and drag. Hold Shift for a perfect square or circle. Without Shift, Circle makes an oval.</li>
+            <li>Corners: the slider rounds the corners of the next rectangle, and of every selected rectangle. A selected rectangle also has a round handle just inside its top-left corner.</li>
+            <li>Change Fill, Stroke or Width with shapes selected to recolor them.</li>
+          </ul>
+          <b>Code</b> accepts inline SVG artwork. No scripts, no external links, no <code>foreignObject</code>.
+          <br><br>Erase: tap a shape, or drag across several, to remove them. One Undo brings them all back.<br><br>Nothing reaches the live map until you <b>Save icon</b>, then press <b>Publish</b> at the top of the Tools page.
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script src="jsdata.js"></script>
+<script src="svgsafe.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SVGNS = "http://www.w3.org/2000/svg";
+const r3 = v => Math.round(v * 1000) / 1000;
+const num = (v, d) => { const n = parseFloat(v); return isNaN(n) ? (d || 0) : n; };
+
+/* ============================================================
+   The library comes from icons.js. We keep the text before and
+   after the ICONS object so nothing else in that file is lost.
+   ============================================================ */
+let SRC = { head: "", tail: "" };
+let library = [];            // { code, label, vb, scene, puff, custom, extra, art, existed }
+let usage = {};              // icon code (lower case) -> list of places that use it
+let sel = -1;                // index in library
+let draft = null;            // the working copy of the selected icon
+let tab = "draw", tool = "select";
+let items = [], itemsDirty = false;   // the Draw tab's model of draft.art
+let selItem = -1;            // the main selected shape (the last one picked)
+let selSet = new Set();      // every selected shape (their positions in the list)
+let marquee = null;          // the selection box while it is being dragged
+let cornerSession = false;
+const selList = () => [...selSet].filter(i => items[i]).sort((a, b) => a - b);
+function setSel(list, main) { selSet = new Set(list); selItem = list.length ? (main != null && selSet.has(main) ? main : list[list.length - 1]) : -1; }
+const clearSel = () => setSel([]);
+let hist = [], redo = [];
+let drag = null, pen = null, colorSession = false, fileDirty = false, draftDirty = false;
+
+function parseIconsJs(text) {
+  const m = /const\s+ICONS\s*=\s*\{/.exec(text);
+  if (!m) throw new Error("Could not find \"const ICONS = {\" in icons.js.");
+  const start = m.index + m[0].length - 1;                 // the opening brace
+  const endRel = text.slice(start).search(/\n\};/);
+  if (endRel < 0) throw new Error("Could not find the end of the ICONS list in icons.js.");
+  const end = start + endRel + 1;                          // index of "};"
+  const objText = text.slice(start, end + 1);
+  const obj = window.ETSData.parseLiteral(objText);       // read as data only: nothing in the file is ever run
+  const gaps = {}, starts = [], re = /\n  ([A-Za-z_$][\w$]*|"[^"]+"): \{/g; let mm;
+  while ((mm = re.exec(objText))) starts.push({ key: mm[1].replace(/^"|"$/g, ""), at: mm.index });
+  starts.forEach((s0, i) => { const chunk = objText.slice(s0.at, i + 1 < starts.length ? starts[i + 1].at : objText.length), g = /\},(\s*)$/.exec(chunk); if (g) gaps[s0.key] = g[1] + "\n"; });   // the next entry's own newline was consumed by the search
+  const list = Object.keys(obj).map(code => {
+    const o = obj[code], extra = {};
+    Object.keys(o).forEach(k => { if (!["label", "vb", "scene", "puff", "custom", "art"].includes(k)) extra[k] = o[k]; });
+    return { code, label: o.label || code, vb: o.vb || "0 0 60 60", scene: o.scene || "", puff: !!o.puff, custom: !!o.custom, extra, art: String(o.art || ""), existed: true, gap: gaps[code] };
+  });
+  return { head: text.slice(0, start + 1), tail: text.slice(end + 2), list };
+}
+const escTpl = s => String(s).replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
+function entryText(ic) {
+  const props = ["label: " + JSON.stringify(ic.label), "vb: " + JSON.stringify(ic.vb)];
+  if (ic.scene) props.push("scene: " + JSON.stringify(ic.scene));
+  if (ic.puff) props.push("puff: true");
+  if (ic.custom) props.push("custom: true");
+  Object.keys(ic.extra || {}).forEach(k => props.push(k + ": " + JSON.stringify(ic.extra[k])));
+  const key = /^[A-Za-z_$][\w$]*$/.test(ic.code) ? ic.code : JSON.stringify(ic.code);
+  return "  " + key + ": { " + props.join(", ") + ", art: `" + escTpl(ic.art) + "` }";
+}
+function buildIconsJs() { return SRC.head + "\n\n" + library.map((ic, i) => entryText(ic) + (i < library.length - 1 ? "," + (ic.gap || "\n\n") : "")).join("") + "\n};" + SRC.tail; }
+
+/* ============================================================
+   Checking artwork
+   ============================================================ */
+function parseSvg(art, vb) {
+  const doc = new DOMParser().parseFromString('<svg xmlns="' + SVGNS + '" viewBox="' + esc(vb || "0 0 60 60") + '">' + (art || "") + "</svg>", "image/svg+xml");
+  const err = doc.querySelector("parsererror");
+  if (err) return { error: "Invalid SVG: " + err.textContent.replace(/\s+/g, " ").slice(0, 140) };
+  return { root: doc.documentElement };
+}
+function validateArt(art) {
+  const p = parseSvg(art, "0 0 60 60");
+  if (p.error) return p;
+  const banned = [...p.root.querySelectorAll("*")].filter(e => !window.ETSSvg.ELEMENTS.has(e.localName.toLowerCase()));
+  if (banned.length) return { error: "Contains parts an icon can't use: " + [...new Set(banned.map(e => e.localName.toLowerCase()))].join(", ") + ". Icons can have shapes, groups, color fades and clipping only." };
+  let bad = false;
+  p.root.querySelectorAll("*").forEach(el => Array.from(el.attributes).forEach(a => {
+    if (/^on/i.test(a.name) || !window.ETSSvg.ATTRS.has(a.name.toLowerCase()) || /javascript:|url\(\s*(?!['"]?#)/i.test(a.value)) bad = true;
+    if ((a.name === "href" || a.name === "xlink:href") && !/^#/.test(a.value)) bad = true;
+  }));
+  if (bad) return { error: "Contains settings an icon can't use (like outside links or event handlers)." };
+  return { ok: true, root: p.root };
+}
+const parseVb = vb => { const a = String(vb || "").trim().split(/[\s,]+/).map(Number); return a.length === 4 && a.every(isFinite) && a[2] > 0 && a[3] > 0 ? a : null; };
+
+/* ============================================================
+   The Draw model: a list of { tag, attrs, inner, kind, ... }
+   ============================================================ */
+function parsePath(d) {
+  if (/[CcSsQqTtAa]/.test(d)) return null;                 // curves and arcs: leave alone
+  const re = /([MmLlHhVvZz])|([-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?)/g, toks = [];
+  let m; while ((m = re.exec(d))) toks.push(m[1] || parseFloat(m[2]));
+  const subs = []; let cur = null, x = 0, y = 0, sx = 0, sy = 0, cmd = null, i = 0;
+  const push = (a, b) => { if (!cur) { cur = { pts: [[sx, sy]], closed: false }; subs.push(cur); } cur.pts.push([r3(a), r3(b)]); x = a; y = b; };
+  while (i < toks.length) {
+    if (typeof toks[i] === "string") { cmd = toks[i++]; if (cmd === "Z" || cmd === "z") { if (cur) { cur.closed = true; } cur = null; x = sx; y = sy; } continue; }
+    if (!cmd) return null;
+    const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
+    if (C === "M") { const a = toks[i++], b = toks[i++]; if (typeof b !== "number") return null; x = rel ? x + a : a; y = rel ? y + b : b; sx = x; sy = y; cur = { pts: [[r3(x), r3(y)]], closed: false }; subs.push(cur); cmd = rel ? "l" : "L"; }
+    else if (C === "L") { const a = toks[i++], b = toks[i++]; if (typeof b !== "number") return null; push(rel ? x + a : a, rel ? y + b : b); }
+    else if (C === "H") { const a = toks[i++]; push(rel ? x + a : a, y); }
+    else if (C === "V") { const b = toks[i++]; push(x, rel ? y + b : b); }
+    else return null;
+  }
+  return subs.length ? subs : null;
+}
+const pathD = subs => subs.map(s => s.pts.map((p, i) => (i ? "L" : "M") + r3(p[0]) + " " + r3(p[1])).join(" ") + (s.closed ? " Z" : "")).join(" ");
+function parsePoints(s) { const n = String(s || "").match(/[-+]?(?:\d*\.\d+|\d+\.?\d*)/g) || []; const out = []; for (let i = 0; i + 1 < n.length; i += 2) out.push([parseFloat(n[i]), parseFloat(n[i + 1])]); return out; }
+
+function innerXml(el) { return Array.from(el.childNodes).map(n => n.nodeType === 1 ? new XMLSerializer().serializeToString(n).replace(/ xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, "") : n.nodeType === 3 ? n.textContent.trim() : "").filter(Boolean).join(""); }
+
+function parseItems(art, vb) {
+  const v = validateArt(art);
+  if (v.error) return { error: v.error, items: [] };
+  const out = [];
+  Array.from(v.root.children).forEach(el => {
+    const tag = el.tagName.toLowerCase(), attrs = {};
+    Array.from(el.attributes).forEach(a => attrs[a.name] = a.value);
+    const it = { tag, attrs, inner: innerXml(el), kind: "locked" };
+    if (tag === "rect") it.kind = "rect";
+    else if (tag === "circle") it.kind = "circle";
+    else if (tag === "ellipse") it.kind = "ellipse";
+    else if ((tag === "polygon" || tag === "polyline") && !attrs.transform) { it.kind = "poly"; it.pts = parsePoints(attrs.points); }
+    else if (tag === "path" && !attrs.transform) { const s = parsePath(attrs.d || ""); if (s) { it.kind = "path"; it.sub = s; } }
+    if (attrs.transform && tag !== "g") it.kind = "locked";
+    out.push(it);
+  });
+  return { items: out };
+}
+const isClosed = it => it.kind === "rect" || it.kind === "circle" || it.kind === "ellipse" || (it.kind === "poly" && it.tag === "polygon") || (it.kind === "path" && it.sub && it.sub.every(s0 => s0.closed));
+function itemXml(it, withIndex, i) {
+  const a = Object.assign({}, it.attrs);
+  if (withIndex) { a["data-i"] = i; if (isClosed(it)) a["pointer-events"] = "all"; }
+  const s = Object.keys(a).map(k => " " + k + '="' + esc(a[k]) + '"').join("");
+  return it.inner ? "<" + it.tag + s + ">" + it.inner + "</" + it.tag + ">" : "<" + it.tag + s + "/>";
+}
+function itemsToArt() { return "\n" + items.map(it => "    " + itemXml(it)).join("\n") + "\n  "; }
+function syncGeometry(it) {                                  // write geometry back into attributes
+  if (it.kind === "path") it.attrs.d = pathD(it.sub);
+  else if (it.kind === "poly") it.attrs.points = it.pts.map(p => r3(p[0]) + "," + r3(p[1])).join(" ");
+}
+const clone = o => JSON.parse(JSON.stringify(o));
+
+/* ---------- geometry helpers ---------- */
+function translate(it, dx, dy) {
+  const a = it.attrs;
+  if (it.kind === "rect") { a.x = r3(num(a.x) + dx); a.y = r3(num(a.y) + dy); }
+  else if (it.kind === "circle" || it.kind === "ellipse") { a.cx = r3(num(a.cx) + dx); a.cy = r3(num(a.cy) + dy); }
+  else if (it.kind === "poly") { it.pts.forEach(p => { p[0] = r3(p[0] + dx); p[1] = r3(p[1] + dy); }); syncGeometry(it); }
+  else if (it.kind === "path") { it.sub.forEach(s => s.pts.forEach(p => { p[0] = r3(p[0] + dx); p[1] = r3(p[1] + dy); })); syncGeometry(it); }
+  else {                                                       // a curved or grouped element: move it with a transform, leaving its drawing untouched
+    const base = (it._t0 != null ? it._t0 : a.transform || "").trim(), one = /^translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*\)$/.exec(base);
+    a.transform = one ? "translate(" + r3(+one[1] + dx) + " " + r3(+one[2] + dy) + ")" : ("translate(" + r3(dx) + " " + r3(dy) + ") " + base).trim();
+  }
+}
+function handlesFor(it) {
+  const a = it.attrs, h = [];
+  if (it.kind === "rect") {
+    const x = num(a.x), y = num(a.y), w = num(a.width), ht = num(a.height), u = displayBox().unit, m = Math.min(w, ht) / 2;
+    h.push({ id: "nw", x, y }, { id: "ne", x: x + w, y }, { id: "se", x: x + w, y: y + ht }, { id: "sw", x, y: y + ht });
+    h.push({ id: "rad", x: x + Math.min(4 * u + num(a.rx, 0), w), y: y + Math.min(4 * u, ht / 2) });      // drag it to round the corners
+  }
+  else if (it.kind === "circle") h.push({ id: "r", x: num(a.cx) + num(a.r), y: num(a.cy) });
+  else if (it.kind === "ellipse") h.push({ id: "rx", x: num(a.cx) + num(a.rx), y: num(a.cy) }, { id: "ry", x: num(a.cx), y: num(a.cy) + num(a.ry) });
+  else if (it.kind === "poly") it.pts.forEach((p, i) => h.push({ id: "p:" + i, x: p[0], y: p[1] }));
+  else if (it.kind === "path") it.sub.forEach((s, si) => s.pts.forEach((p, pi) => h.push({ id: "p:" + si + ":" + pi, x: p[0], y: p[1] })));
+  return h;
+}
+function moveHandle(it, id, pt) {
+  const a = it.attrs;
+  if (it.kind === "rect") {
+    const x = num(a.x), y = num(a.y), w = num(a.width), ht = num(a.height);
+    const fx = id === "nw" || id === "sw" ? x + w : x, fy = id === "nw" || id === "ne" ? y + ht : y;   // the opposite corner stays put
+    if (id === "rad") {                                                                // the round handle: how far right it is dragged sets the corner radius
+      const u = displayBox().unit, m = Math.min(w, ht) / 2, rx = r3(Math.max(0, Math.min(m, pt.x - (x + 4 * u))));
+      if (rx > 0) { a.rx = String(rx); a.ry = String(rx); } else { delete a.rx; delete a.ry; }
+      return;
+    }
+    a.x = r3(Math.min(pt.x, fx)); a.y = r3(Math.min(pt.y, fy)); a.width = r3(Math.abs(pt.x - fx)); a.height = r3(Math.abs(pt.y - fy));
+    if (a.rx) { const m2 = Math.min(a.width, a.height) / 2; if (+a.rx > m2) { a.rx = String(r3(m2)); a.ry = a.rx; } }          // corners never get rounder than the rectangle allows
+  } else if (it.kind === "circle") a.r = r3(Math.max(0.25, Math.hypot(pt.x - num(a.cx), pt.y - num(a.cy))));
+  else if (it.kind === "ellipse") { if (id === "rx") a.rx = r3(Math.max(0.25, Math.abs(pt.x - num(a.cx)))); else a.ry = r3(Math.max(0.25, Math.abs(pt.y - num(a.cy)))); }
+  else if (it.kind === "poly") { const i = +id.split(":")[1]; it.pts[i] = [pt.x, pt.y]; syncGeometry(it); }
+  else if (it.kind === "path") { const q = id.split(":"); it.sub[+q[1]].pts[+q[2]] = [pt.x, pt.y]; syncGeometry(it); }
+}
+
+/* ============================================================
+   Colors for the toolbar
+   ============================================================ */
+const _cv = document.createElement("canvas").getContext("2d");
+function hexOf(v, fallback) {
+  v = String(v || "").trim();
+  if (!v || v === "none" || v === "currentColor" || /^url\(/.test(v)) return fallback;
+  _cv.fillStyle = "#000001"; _cv.fillStyle = v;
+  const out = _cv.fillStyle;
+  if (/^#[0-9a-f]{6}$/i.test(out)) return out;
+  const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(out);
+  return m ? "#" + [m[1], m[2], m[3]].map(n => (+n).toString(16).padStart(2, "0")).join("") : fallback;
+}
+function syncToolbar() {
+  const list = selList(), it = items[selItem];
+  $("delBtn").disabled = !list.length; $("delBtn").textContent = list.length > 1 ? "Delete " + list.length + " shapes" : "Delete shape";
+  $("fwdBtn").disabled = !list.length || list[list.length - 1] >= items.length - 1; $("backBtn").disabled = !list.length || list[0] <= 0;
+  const rects = list.map(i => items[i]).filter(x => x.kind === "rect");
+  $("corner").disabled = !(tool === "rect" || rects.length);
+  if (rects.length && document.activeElement !== $("corner")) {
+    const a = rects[0].attrs, m = Math.min(num(a.width), num(a.height)) || 1, pct = Math.min(50, Math.round(100 * num(a.rx, 0) / m));
+    $("corner").value = pct; $("cornerVal").textContent = pct + "%";
+  }
+  if (!it) return;
+  const a = it.attrs;
+  $("noFill").checked = a.fill === "none";
+  $("fillColor").value = hexOf(a.fill, "#000000");
+  $("strokeColor").value = hexOf(a.stroke, $("strokeColor").value);
+  $("strokeWidth").value = a.stroke && a.stroke !== "none" ? num(a["stroke-width"], 1) : 0;
+}
+function applyStyleToSelected() {
+  const list = selList(); if (!list.length) return false;
+  if (!colorSession) { pushHist(); colorSession = true; }
+  const w = num($("strokeWidth").value);
+  list.forEach(i => {
+    const a = items[i].attrs;
+    if ($("noFill").checked) a.fill = "none"; else a.fill = $("fillColor").value;
+    if (w > 0) { a.stroke = $("strokeColor").value; a["stroke-width"] = String(w); a["stroke-linejoin"] = a["stroke-linejoin"] || "round"; }
+    else { delete a.stroke; delete a["stroke-width"]; }
+  });
+  itemsChanged();
+  return true;
+}
+// rounded corners: a percentage of the rectangle's shorter side, 0 (square) to 50 (the shortest side becomes a half circle)
+function setCorner(it, pct) {
+  const a = it.attrs, m = Math.min(num(a.width), num(a.height)), rx = r3(Math.max(0, Math.min(m / 2, m * pct / 100)));
+  if (rx > 0) { a.rx = String(rx); a.ry = String(rx); } else { delete a.rx; delete a.ry; }
+}
+$("corner").addEventListener("input", () => {
+  const pct = +$("corner").value; $("cornerVal").textContent = pct + "%";
+  const rects = selList().map(i => items[i]).filter(x => x.kind === "rect");
+  if (!rects.length) return;
+  if (!cornerSession) { pushHist(); cornerSession = true; }
+  rects.forEach(r => setCorner(r, pct)); itemsChanged();
+});
+$("corner").addEventListener("change", () => { cornerSession = false; });
+["fillColor", "noFill", "strokeColor", "strokeWidth"].forEach(id => {
+  $(id).addEventListener("input", () => applyStyleToSelected());
+  $(id).addEventListener("change", () => { colorSession = false; });
+});
+
+/* ============================================================
+   History
+   ============================================================ */
+function pushHist() { hist.push(clone(items)); if (hist.length > 80) hist.shift(); redo = []; updateHistBtns(); }
+function updateHistBtns() { $("undoBtn").disabled = !hist.length; $("redoBtn").disabled = !redo.length; }
+function undo() { if (!hist.length) return; redo.push(clone(items)); items = hist.pop(); setSel(selList().filter(i => i < items.length)); itemsChanged(true); }
+function redoIt() { if (!redo.length) return; hist.push(clone(items)); items = redo.pop(); setSel(selList().filter(i => i < items.length)); itemsChanged(true); }
+$("undoBtn").onclick = undo; $("redoBtn").onclick = redoIt;
+
+/* ============================================================
+   The Draw canvas
+   ============================================================ */
+function displayBox() {
+  const vb = parseVb(draft.vb) || [0, 0, 60, 60], m = Math.max(vb[2], vb[3]) * 0.12;
+  return { vb, box: [vb[0] - m, vb[1] - m, vb[2] + 2 * m, vb[3] + 2 * m], unit: Math.max(vb[2], vb[3]) / 60 };
+}
+const snapUnit = () => $("snap").checked ? (Math.max(...(parseVb(draft.vb) || [0, 0, 60, 60]).slice(2)) <= 30 ? 0.5 : 1) : 0;
+function pointerPt(ev) {
+  const c = $("svg-canvas"), p = c.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+  const q = p.matrixTransform(c.getScreenCTM().inverse()), u = snapUnit();
+  return { x: u ? Math.round(q.x / u) * u : r3(q.x), y: u ? Math.round(q.y / u) * u : r3(q.y) };
+}
+function bboxOf(el) {                                           // a shape's box in drawing units, whatever has moved or turned it
+  if (!el) return null;
+  try {
+    const r = el.getBoundingClientRect(), m = $("svg-canvas").getScreenCTM().inverse();
+    const p1 = new DOMPoint(r.left, r.top).matrixTransform(m), p2 = new DOMPoint(r.right, r.bottom).matrixTransform(m);
+    return { x: Math.min(p1.x, p2.x), y: Math.min(p1.y, p2.y), width: Math.abs(p2.x - p1.x), height: Math.abs(p2.y - p1.y) };
+  } catch (e) { return null; }
+}
+function renderCanvas() {
+  const c = $("svg-canvas"), { vb, box, unit } = displayBox();
+  c.setAttribute("viewBox", box.join(" "));
+  c.style.aspectRatio = box[2] + " / " + box[3];
+  c.className.baseVal = "tool-" + tool;
+  let g = "";
+  const step = unit * 5;
+  for (let x = Math.ceil(vb[0] / step) * step; x <= vb[0] + vb[2]; x += step) g += '<line class="gridline" x1="' + x + '" y1="' + vb[1] + '" x2="' + x + '" y2="' + (vb[1] + vb[3]) + '"/>';
+  for (let y = Math.ceil(vb[1] / step) * step; y <= vb[1] + vb[3]; y += step) g += '<line class="gridline" x1="' + vb[0] + '" y1="' + y + '" x2="' + (vb[0] + vb[2]) + '" y2="' + y + '"/>';
+  let h = g + items.map((it, i) => itemXml(it, true, i)).join("");
+  h += '<rect class="bounds" x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '"/>';
+  c.innerHTML = h;
+  const list = selList(), it = list.length === 1 ? items[list[0]] : null;
+  if (list.length && tool === "select") {
+    const boxes = list.map(i => bboxOf(c.querySelector('[data-i="' + i + '"]'))).filter(Boolean);
+    const mk = (b, cls) => { const r = document.createElementNS(SVGNS, "rect"); r.setAttribute("class", cls); r.setAttribute("x", b.x); r.setAttribute("y", b.y); r.setAttribute("width", b.width); r.setAttribute("height", b.height); c.appendChild(r); };
+    boxes.forEach(b => mk(b, "bbox"));
+    if (boxes.length > 1) { const x0 = Math.min(...boxes.map(b => b.x)), y0 = Math.min(...boxes.map(b => b.y)), x1 = Math.max(...boxes.map(b => b.x + b.width)), y1 = Math.max(...boxes.map(b => b.y + b.height)); mk({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 }, "bbox grp"); }
+    const hs = unit * 1.6;
+    if (it) handlesFor(it).forEach(p => {
+      const r = document.createElementNS(SVGNS, p.id === "rad" ? "circle" : "rect"); r.setAttribute("class", p.id === "rad" ? "handle rad" : "handle"); r.setAttribute("data-h", p.id);
+      if (p.id === "rad") { r.setAttribute("cx", p.x); r.setAttribute("cy", p.y); r.setAttribute("r", hs); }
+      else { r.setAttribute("x", p.x - hs); r.setAttribute("y", p.y - hs); r.setAttribute("width", hs * 2); r.setAttribute("height", hs * 2); }
+      c.appendChild(r);
+    });
+  }
+  if (marquee) { const r = document.createElementNS(SVGNS, "rect"); r.setAttribute("class", "marquee"); r.setAttribute("x", Math.min(marquee.x0, marquee.x1)); r.setAttribute("y", Math.min(marquee.y0, marquee.y1)); r.setAttribute("width", Math.abs(marquee.x1 - marquee.x0)); r.setAttribute("height", Math.abs(marquee.y1 - marquee.y0)); c.appendChild(r); }
+  if (pen && pen.pts.length) {
+    const pts = pen.pts.concat(pen.cursor ? [[pen.cursor.x, pen.cursor.y]] : []);
+    const p = document.createElementNS(SVGNS, "polyline"); p.setAttribute("class", "pen"); p.setAttribute("points", pts.map(q => q.join(",")).join(" ")); c.appendChild(p);
+    const hs = unit * 1.6; pen.pts.forEach((q, i) => { const r = document.createElementNS(SVGNS, "rect"); r.setAttribute("class", "handle"); r.setAttribute("x", q[0] - hs); r.setAttribute("y", q[1] - hs); r.setAttribute("width", hs * 2); r.setAttribute("height", hs * 2); if (i === 0) r.setAttribute("style", "fill:var(--accent)"); c.appendChild(r); });
+  }
+}
+function itemsChanged(fromHistory) {          // call after the model changes
+  itemsDirty = true; draft.art = itemsToArt(); markDraftDirty();
+  renderCanvas(); updatePreviews(); syncToolbar(); updateHistBtns(); updateBanner();
+}
+function updateBanner() {
+  const locked = items.filter(i => i.kind === "locked").length, b = $("banner");
+  if (tab === "draw" && locked) { b.classList.add("on"); b.textContent = locked + " element" + (locked === 1 ? "" : "s") + " in this icon use curves, groups or transforms. They are kept exactly as they are. You can move, recolor, reorder or delete them here, and reshape them in Code."; }
+  else b.classList.remove("on");
+}
+
+const NEW_ATTRS = () => {
+  const a = {}, w = num($("strokeWidth").value);
+  if ($("noFill").checked) a.fill = "none"; else a.fill = $("fillColor").value;
+  if (w > 0) { a.stroke = $("strokeColor").value; a["stroke-width"] = String(w); a["stroke-linejoin"] = "round"; }
+  return a;
+};
+function addItem(it) { items.push(it); setSel([items.length - 1]); }
+
+// Shift: keep a drag square (or, for the pen, straight, flat or at 45 degrees)
+function constrain(start, pt, shift) {
+  if (!shift) return pt;
+  const dx = pt.x - start.x, dy = pt.y - start.y, m = Math.max(Math.abs(dx), Math.abs(dy));
+  return { x: start.x + (dx < 0 ? -m : m), y: start.y + (dy < 0 ? -m : m) };
+}
+function angle45(prev, pt) {
+  const dx = pt.x - prev[0], dy = pt.y - prev[1], d = Math.hypot(dx, dy), a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), u = snapUnit();
+  const x = prev[0] + d * Math.cos(a), y = prev[1] + d * Math.sin(a);
+  return { x: u ? Math.round(x / u) * u : r3(x), y: u ? Math.round(y / u) * u : r3(y) };
+}
+// a circle when both radii match, otherwise an oval
+function setRound(it, cx, cy, rx, ry) {
+  const circ = Math.abs(rx - ry) < 1e-6, keep = {};
+  ["fill", "stroke", "stroke-width", "stroke-linejoin"].forEach(k => { if (it.attrs[k] != null) keep[k] = it.attrs[k]; });
+  rx = Math.max(0.5, rx); ry = Math.max(0.5, ry);
+  it.tag = it.kind = circ ? "circle" : "ellipse";
+  it.attrs = Object.assign(circ ? { cx: r3(cx), cy: r3(cy), r: r3(rx) } : { cx: r3(cx), cy: r3(cy), rx: r3(rx), ry: r3(ry) }, keep);
+}
+const rawPt = ev => { const c = $("svg-canvas"), p = c.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; const q = p.matrixTransform(c.getScreenCTM().inverse()); return { x: q.x, y: q.y }; };
+
+const canvas = $("svg-canvas");
+// The eraser: tap a shape, or drag across several, to remove them (one Undo puts them all back)
+let erasing = null;
+function eraseAt(ev) {
+  const el = document.elementFromPoint(ev.clientX, ev.clientY), iEl = el && el.closest && el.closest("#svg-canvas [data-i]");
+  if (!iEl) return;
+  if (!erasing.pushed) { pushHist(); erasing.pushed = true; }
+  items.splice(+iEl.getAttribute("data-i"), 1); clearSel(); itemsChanged();
+}
+canvas.addEventListener("pointermove", ev => { if (erasing && tool === "erase" && ev.buttons) eraseAt(ev); });
+window.addEventListener("pointerup", () => { erasing = null; });
+canvas.addEventListener("pointerdown", ev => {
+  if (tab !== "draw" || !draft) return;
+  const pt = pointerPt(ev), hEl = ev.target.closest && ev.target.closest("[data-h]"), iEl = ev.target.closest && ev.target.closest("[data-i]");
+  if (tool === "pen") {
+    if (!pen) { pushHist(); pen = { pts: [], cursor: pt }; clearSel(); }
+    const last = pen.pts[pen.pts.length - 1], first = pen.pts[0];
+    const p2 = ev.shiftKey && last ? angle45(last, pt) : pt;
+    if (first && pen.pts.length >= 3 && Math.hypot(pt.x - first[0], pt.y - first[1]) <= displayBox().unit * 2.5) { finishPen(true); return; }
+    if (!last || last[0] !== p2.x || last[1] !== p2.y) pen.pts.push([p2.x, p2.y]);
+    renderCanvas(); return;
+  }
+  if (tool === "rect" || tool === "circle") { pushHist(); drag = { kind: tool, start: pt, made: false }; canvas.setPointerCapture(ev.pointerId); return; }
+  if (tool === "erase") { erasing = { pushed: false }; eraseAt(ev); return; }
+  // select tool
+  if (hEl && selList().length === 1) { pushHist(); drag = { kind: "handle", id: hEl.getAttribute("data-h") }; canvas.setPointerCapture(ev.pointerId); return; }
+  if (iEl) {
+    const i = +iEl.getAttribute("data-i");
+    if (ev.shiftKey) {                                         // Shift-click adds a shape to the selection, or takes it out
+      const l = selList(), at = l.indexOf(i);
+      if (at >= 0) l.splice(at, 1); else l.push(i);
+      setSel(l, at >= 0 ? null : i); syncToolbar(); renderCanvas(); return;
+    }
+    if (!selSet.has(i)) setSel([i]);                           // dragging a shape that is already selected moves the whole selection
+    pushHist();
+    drag = { kind: "move", start: pt, snaps: Object.fromEntries(selList().map(k => [k, clone(items[k])])), moved: false };
+    canvas.setPointerCapture(ev.pointerId); syncToolbar(); renderCanvas(); return;
+  }
+  // an empty spot: start drawing a selection box
+  const base = ev.shiftKey ? selList() : [];
+  if (!ev.shiftKey) clearSel();
+  const raw = rawPt(ev);
+  drag = { kind: "marquee", base, cx: ev.clientX, cy: ev.clientY, x0: raw.x, y0: raw.y, moved: false };
+  canvas.setPointerCapture(ev.pointerId); syncToolbar(); renderCanvas();
+});
+canvas.addEventListener("pointermove", ev => {
+  if (pen) { const last = pen.pts[pen.pts.length - 1], q = pointerPt(ev); pen.cursor = ev.shiftKey && last ? angle45(last, q) : q; renderCanvas(); return; }
+  if (!drag) return;
+  const pt = pointerPt(ev);
+  if (drag.kind === "marquee") {
+    const raw = rawPt(ev);
+    if (!drag.moved && Math.hypot(ev.clientX - drag.cx, ev.clientY - drag.cy) < 4) return;
+    drag.moved = true; marquee = { x0: drag.x0, y0: drag.y0, x1: raw.x, y1: raw.y };
+    const l = Math.min(drag.cx, ev.clientX), r = Math.max(drag.cx, ev.clientX), t = Math.min(drag.cy, ev.clientY), b = Math.max(drag.cy, ev.clientY);
+    const hits = [];
+    canvas.querySelectorAll("[data-i]").forEach(el => { const q = el.getBoundingClientRect(); if (q.right >= l && q.left <= r && q.bottom >= t && q.top <= b) hits.push(+el.getAttribute("data-i")); });   // every shape the box touches
+    setSel([...new Set(drag.base.concat(hits))]); syncToolbar(); renderCanvas(); return;
+  }
+  if (drag.kind === "rect" || drag.kind === "circle") {
+    const p2 = constrain(drag.start, pt, ev.shiftKey);
+    if (!drag.made) {
+      if (Math.hypot(pt.x - drag.start.x, pt.y - drag.start.y) < displayBox().unit * 1.2) return;
+      drag.made = true;
+      const base = NEW_ATTRS();
+      addItem(drag.kind === "rect" ? { tag: "rect", kind: "rect", attrs: Object.assign({ x: 0, y: 0, width: 1, height: 1 }, base), inner: "" } : { tag: "ellipse", kind: "ellipse", attrs: Object.assign({ cx: 0, cy: 0, rx: 1, ry: 1 }, base), inner: "" });
+    }
+    const it = items[selItem], a = it.attrs;
+    if (drag.kind === "rect") {
+      a.x = Math.min(drag.start.x, p2.x); a.y = Math.min(drag.start.y, p2.y); a.width = Math.abs(p2.x - drag.start.x); a.height = Math.abs(p2.y - drag.start.y);
+      setCorner(it, +$("corner").value);
+    } else setRound(it, (drag.start.x + p2.x) / 2, (drag.start.y + p2.y) / 2, Math.abs(p2.x - drag.start.x) / 2, Math.abs(p2.y - drag.start.y) / 2);
+    itemsChanged(); return;
+  }
+  if (drag.kind === "handle") { moveHandle(items[selItem], drag.id, pt); itemsChanged(); return; }
+  if (drag.kind === "move") {
+    const dx = pt.x - drag.start.x, dy = pt.y - drag.start.y;
+    if (!drag.moved && !dx && !dy) return; drag.moved = true;
+    Object.keys(drag.snaps).forEach(k => {
+      const s0 = drag.snaps[k], s = clone(s0);
+      if (s.kind === "locked") s._t0 = s0.attrs.transform || "";
+      items[k] = s; translate(s, dx, dy); delete s._t0;
+    });
+    itemsChanged();
+  }
+});
+const endDrag = () => {
+  if (drag && drag.kind === "marquee") { marquee = null; renderCanvas(); syncToolbar(); }
+  if (drag && drag.kind === "move" && !drag.moved) { hist.pop(); updateHistBtns(); }
+  if (drag && (drag.kind === "rect" || drag.kind === "circle") && !drag.made) { hist.pop(); updateHistBtns(); }
+  drag = null;
+};
+canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("dblclick", () => { if (pen) { if (pen.pts.length > 2) pen.pts.pop(); finishPen(false); } });
+
+function finishPen(closed) {
+  const p = pen; pen = null;
+  if (!p || p.pts.length < 2) { hist.pop(); updateHistBtns(); renderCanvas(); return; }
+  const attrs = NEW_ATTRS();
+  if (!closed) { attrs.fill = "none"; if (!attrs.stroke) { attrs.stroke = $("strokeColor").value; attrs["stroke-width"] = "1"; attrs["stroke-linejoin"] = "round"; } }
+  const it = { tag: "path", kind: "path", attrs, inner: "", sub: [{ pts: p.pts.map(q => [q[0], q[1]]), closed: !!closed }] };
+  syncGeometry(it); addItem(it); tool = "select"; setToolButtons(); itemsChanged();
+}
+function setToolButtons() { document.querySelectorAll("#toolbar [data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === tool)); }
+document.querySelectorAll("#toolbar [data-tool]").forEach(b => b.onclick = () => { if (pen) { pen = null; hist.pop(); updateHistBtns(); } tool = b.dataset.tool; setToolButtons(); renderCanvas(); syncToolbar(); });
+
+function deleteSelected() { const l = selList(); if (!l.length) return; pushHist(); l.reverse().forEach(i => items.splice(i, 1)); clearSel(); itemsChanged(); }
+function reorder(d) {                                          // moves the whole selection one step in front of, or behind, its neighbours
+  const l = selList(); if (!l.length) return;
+  const set = new Set(l), n = items.length; let moved = false;
+  pushHist();
+  const swap = (i, j) => { const t = items[i]; items[i] = items[j]; items[j] = t; };
+  if (d > 0) { for (let i = n - 2; i >= 0; i--) if (set.has(i) && !set.has(i + 1)) { swap(i, i + 1); set.delete(i); set.add(i + 1); moved = true; } }
+  else { for (let i = 1; i < n; i++) if (set.has(i) && !set.has(i - 1)) { swap(i, i - 1); set.delete(i); set.add(i - 1); moved = true; } }
+  if (!moved) { hist.pop(); updateHistBtns(); return; }
+  setSel([...set]); itemsChanged();
+}
+$("delBtn").onclick = deleteSelected; $("fwdBtn").onclick = () => reorder(1); $("backBtn").onclick = () => reorder(-1);
+document.addEventListener("keydown", ev => {
+  if (tab !== "draw" || /^(input|textarea|select)$/i.test((ev.target.tagName || ""))) return;
+  const k = ev.key;
+  if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === "z") { ev.preventDefault(); ev.shiftKey ? redoIt() : undo(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === "y") { ev.preventDefault(); redoIt(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === "a") { ev.preventDefault(); setSel(items.map((_, i) => i)); syncToolbar(); renderCanvas(); return; }
+  if (pen) { if (k === "Escape") { pen = null; hist.pop(); updateHistBtns(); renderCanvas(); } else if (k === "Enter") finishPen(false); return; }
+  if (k === "Escape") { clearSel(); syncToolbar(); renderCanvas(); return; }
+  if (k === "Delete" || k === "Backspace") { ev.preventDefault(); deleteSelected(); return; }
+  const tk = { v: "select", p: "pen", r: "rect", c: "circle", e: "erase" }[k.toLowerCase()];
+  if (tk && !ev.ctrlKey && !ev.metaKey) { tool = tk; setToolButtons(); renderCanvas(); syncToolbar(); return; }
+  const step = snapUnit() || displayBox().unit * 0.5, mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[k], l = selList();
+  if (mv && l.length) { ev.preventDefault(); pushHist(); l.forEach(i => translate(items[i], mv[0], mv[1])); itemsChanged(); }
+});
+
+/* ============================================================
+   Previews and the list
+   ============================================================ */
+const svgOf = (art, vb) => '<svg viewBox="' + esc(vb || "0 0 60 60") + '" xmlns="' + SVGNS + '">' + art + "</svg>";
+function safeSvg(art, vb) { const v = validateArt(art); return v.error ? '<svg viewBox="0 0 60 60"><text x="30" y="34" font-size="12" text-anchor="middle" fill="#c33">err</text></svg>' : svgOf(art, vb); }
+function updatePreviews() {
+  document.querySelectorAll(".preview-svg").forEach(el => { el.innerHTML = safeSvg(draft.art, draft.vb); const s = el.querySelector("svg"); s.style.width = s.style.height = el.dataset.size + "px"; });
+  $("discSvg").innerHTML = safeSvg(draft.art, draft.vb);
+}
+function rowHtml(ic, i) {
+  return '<div class="icn-row' + (i === sel ? " sel" : "") + '" data-i="' + i + '"><div class="swatch">' + safeSvg(ic.art, ic.vb) + '</div><div class="name">' + esc(ic.label || ic.code) + "</div></div>";
+}
+function renderList() {
+  const cu = [], bu = [];
+  library.forEach((ic, i) => (ic.custom ? cu : bu).push(rowHtml(ic, i)));
+  $("customList").innerHTML = cu.length ? cu.join("") : '<div class="empty">No custom icons yet. Click "+ New Icon".</div>';
+  $("builtinList").innerHTML = bu.join("");
+  document.querySelectorAll(".icn-row").forEach(el => el.onclick = () => choose(+el.dataset.i));
+}
+function showUsage() {
+  const ic = draft, u = ic && usage[String(ic.code).toLowerCase()];
+  $("usage").innerHTML = !ic ? "" : u && u.length ? "<b>In use:</b> " + u.map(esc).join(", ") : "Not used by any category, stamp or tour stop yet.";
+}
+
+/* ============================================================
+   Selecting, editing, saving
+   ============================================================ */
+function markDraftDirty() { draftDirty = true; $("saveBtn").disabled = false; }
+function choose(i) {
+  if (draftDirty && !confirm("You have unsaved changes to this icon. Discard them?")) return;
+  sel = i; draft = clone(library[i]); draftDirty = false; hist = []; redo = []; pen = null; clearSel(); itemsDirty = false;
+  loadDraftIntoForm(); renderList();
+}
+function loadDraftIntoForm() {
+  $("labelInput").value = draft.label; $("codeInput").value = draft.code; $("viewBoxInput").value = draft.vb;
+  $("sceneInput").value = draft.scene || ""; $("puffInput").checked = !!draft.puff;
+  $("codeInput").readOnly = !!draft.existed;
+  $("codeInput").title = draft.existed ? "The code cannot change after an icon exists, because categories, stamps and tours refer to it by this code." : "";
+  $("saveBtn").disabled = true; $("dupeBtn").disabled = false; $("deleteBtn").disabled = false;
+  reparse(); showUsage(); renderTab(); updatePreviews();
+}
+function reparse() { const p = parseItems(draft.art, draft.vb); items = p.items; itemsDirty = false; parseError = p.error || ""; }
+let parseError = "";
+function renderTab() {
+  $("editor-inner").hidden = tab !== "draw"; $("code-wrap").hidden = tab !== "code";
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  if (tab === "draw") {
+    if (parseError) { const b = $("banner"); b.classList.add("on"); b.textContent = parseError + " Switch to Code to fix it."; $("svg-canvas").innerHTML = ""; return; }
+    renderCanvas(); syncToolbar(); updateHistBtns(); updateBanner();
+  } else {
+    $("banner").classList.remove("on");
+    $("code-input").value = draft.art; codeCheck();
+  }
+}
+function codeCheck() { const v = validateArt($("code-input").value), m = $("code-msg"); if (v.error) { m.className = "err"; m.textContent = v.error; } else { m.className = "ok"; m.textContent = "Valid."; } return !v.error; }
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  if (!draft || tab === b.dataset.tab) return;
+  if (tab === "code") { draft.art = $("code-input").value; reparse(); }
+  if (pen) pen = null;
+  tab = b.dataset.tab; renderTab();
+});
+$("code-input").oninput = () => { draft.art = $("code-input").value; markDraftDirty(); const ok = codeCheck(); $("saveBtn").disabled = !ok; updatePreviews(); };
+$("labelInput").oninput = e => { draft.label = e.target.value; markDraftDirty(); };
+$("codeInput").oninput = e => { draft.code = e.target.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-"); markDraftDirty(); showUsage(); };
+$("viewBoxInput").oninput = e => { draft.vb = e.target.value; markDraftDirty(); if (parseVb(draft.vb)) { if (tab === "draw" && !parseError) renderCanvas(); updatePreviews(); } };
+$("sceneInput").onchange = e => { draft.scene = e.target.value; markDraftDirty(); };
+$("puffInput").onchange = e => { draft.puff = e.target.checked; markDraftDirty(); };
+
+function markFile() { fileDirty = true; $("dlBtn").disabled = false; const e = document.createEvent("Event"); e.initEvent("input", true, true); document.body.dispatchEvent(e); }
+$("saveBtn").onclick = () => {
+  if (tab === "code") draft.art = $("code-input").value;
+  const v = validateArt(draft.art); if (v.error) return toast(v.error);
+  if (!draft.code) return toast("Give the icon a code.");
+  if (!parseVb(draft.vb)) return toast("The ViewBox needs four numbers, like 0 0 60 60.");
+  if (library.some((x, i) => x.code === draft.code && i !== sel)) return toast("An icon with that code already exists.");
+  if (!draft.label) draft.label = draft.code;
+  const oldCode = library[sel].existed ? library[sel].code : null;
+  if (oldCode && oldCode !== draft.code && (usage[oldCode.toLowerCase()] || []).length) return toast("That icon is in use (" + usage[oldCode.toLowerCase()].join(", ") + "), so its code can't change. The label can.");
+  writeIcon(oldCode, draft);
+  library[sel] = Object.assign({}, clone(draft), { existed: true });
+  draftDirty = false; $("saveBtn").disabled = true; renderList(); markFile(); toast("Saved " + draft.label + ". Press Publish to put it on the website.");
+  draft = clone(library[sel]); loadDraftIntoForm();
+};
+function uniqueCode(base) { let c = base, n = 2; while (library.some(x => x.code === c)) c = base + "-" + n++; return c; }
+$("newBtn").onclick = () => {
+  if (!loaded) return;
+  if (draftDirty && !confirm("You have unsaved changes to this icon. Discard them?")) return;
+  const code = uniqueCode("new-icon");
+  library.push({ code, label: "New icon", vb: "0 0 60 60", scene: "", puff: false, custom: true, extra: {}, art: '\n    <circle cx="30" cy="30" r="18" fill="#8a6f4d"/>\n  ', existed: false });
+  sel = library.length - 1; draft = clone(library[sel]); draftDirty = false; hist = []; redo = []; clearSel(); loadDraftIntoForm(); renderList(); markFile(); $("labelInput").focus(); $("labelInput").select();
+};
+$("dupeBtn").onclick = () => {
+  if (!draft) return;
+  const code = uniqueCode(draft.code + "-copy");
+  const copy = Object.assign(clone(draft), { code, label: draft.label + " copy", custom: true, existed: false });
+  library.push(copy); sel = library.length - 1; draft = clone(copy); draftDirty = false; hist = []; redo = []; clearSel(); loadDraftIntoForm(); renderList(); markFile(); toast("Duplicated as " + code);
+};
+$("deleteBtn").onclick = () => {
+  if (sel < 0) return;
+  const code = library[sel].code, u = usage[code.toLowerCase()];
+  if (u && u.length) return toast("Cannot delete: " + code + " is used by " + u.join(", ") + ".");
+  if (!confirm('Delete the icon "' + library[sel].label + '"?')) return;
+  if (library[sel].existed) P.change("icons.json", f => { delete f.data.icons[code]; }, "deleted icon");
+  library.splice(sel, 1); sel = Math.min(sel, library.length - 1); draftDirty = false; markFile();
+  if (sel >= 0) { draft = clone(library[sel]); loadDraftIntoForm(); } else { draft = null; }
+  renderList();
+};
+$("resetBtn").onclick = async () => { if ((fileDirty || draftDirty) && !confirm("Throw away every change made since icons.js was loaded?")) return; draftDirty = false; fileDirty = false; await boot(); toast("Reloaded icons.js"); };
+
+$("dlBtn").onclick = () => {
+  if (draftDirty && !confirm("The icon you are editing has unsaved changes that will NOT be in the download. Download anyway?")) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([buildIconsJs()], { type: "text/javascript" }));
+  a.download = "icons.js";
+  document.body.appendChild(a); a.click(); a.remove();
+  toast("Downloaded icons.js. Upload it to your site, replacing the old one. (Or use Publish.)");
+};
+
+let toastTimer = 0;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 3200); }
+
+/* ============================================================
+   Boot: read icons.js, then find out where each icon is used
+   ============================================================ */
+let loaded = false;
+// The icons come from the Tools page this sits inside (icons.json), and saving goes straight back to it.
+const P = (() => { try { return window.parent && window.parent !== window && window.parent.ETSEditor; } catch (e) { return null; } })();
+function writeIcon(oldCode, ic) {
+  P.change("icons.json", f => {
+    f.data.icons = f.data.icons || {};
+    if (oldCode && oldCode !== ic.code) delete f.data.icons[oldCode];
+    const o = Object.assign({}, ic.extra || {}, { label: ic.label, vb: ic.vb, art: ic.art });
+    if (ic.scene) o.scene = ic.scene; if (ic.puff) o.puff = true;
+    f.data.icons[ic.code] = o;
+  }, "icon " + ic.label);
+}
+async function boot() {
+  if (!P || !P.data) { $("fileNote").textContent = "Open this from the Tools page (tools.html), Icons tab."; return; }
+  const icons = (P.data.icons && P.data.icons.icons) || {};
+  library = Object.keys(icons).map(code => { const o = icons[code], extra = {}; Object.keys(o).forEach(k => { if (!["label", "vb", "scene", "puff", "custom", "art"].includes(k)) extra[k] = o[k]; });
+    return { code, label: o.label || code, vb: o.vb || "0 0 60 60", scene: o.scene || "", puff: !!o.puff, custom: !!o.custom, extra, art: String(o.art || ""), existed: true }; });
+  loaded = true;
+  $("fileNote").textContent = library.length + " icons. Save icon keeps it; Publish puts it on the website.";
+  usage = {};
+  const add = (code, text) => { const k = String(code || "").trim().toLowerCase(); if (k) (usage[k] = usage[k] || []).push(text); };
+  const D = P.data;
+  D.cats.forEach(r => add(r.ICON, "category " + (r.LABEL || r.CODE)));
+  D.items.forEach(r => add(r.ICON, r.NAME || r.ID));
+  D.passport.forEach(r => add(r.ICON, "passport " + (r.TITLE || r.ID)));
+  ((D.routes && D.routes.features) || []).forEach(f => { add(f.properties.VEHICLE, "tour " + (f.properties.TITLE || f.properties.ID)); (f.properties.STOPS || []).forEach(s => add(s.VEHICLE, "tour " + (f.properties.TITLE || f.properties.ID))); });
+  add(D.site.BADGE_ICON, "the badge");
+  Object.keys(usage).forEach(k => { const c = {}; usage[k].forEach(t => c[t] = 1); usage[k] = Object.keys(c); });
+  sel = -1; draft = null; renderList();
+  const want = new URLSearchParams(location.search).get("icon"), at = library.findIndex(x => x.code === want);
+  if (library.length) choose(at >= 0 ? at : 0);
+}
+window.addEventListener("beforeunload", e => { if (draftDirty) { e.preventDefault(); e.returnValue = ""; } });
+window.iconEditorDirty = () => draftDirty;
+boot();
+</script>
+</body>
+</html>
