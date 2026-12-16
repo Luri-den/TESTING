@@ -111,6 +111,11 @@
       "vb": "6 0 48 30",
       "scene": "road",
       "art": "<g fill=\"none\" stroke=\"#1c1c1c\" stroke-width=\"2\"><circle cx=\"14\" cy=\"22\" r=\"6\"/><circle cx=\"46\" cy=\"22\" r=\"6\"/></g>\n    <g fill=\"none\" stroke=\"#8b1a1a\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 22 L22 13 L38 13 L28 22 Z\"/><path d=\"M38 13 L46 22\"/><path d=\"M38 13 L40 10 L43 10\"/><path d=\"M22 13 L21 10\"/></g>\n    <rect x=\"18.5\" y=\"8.5\" width=\"5.5\" height=\"2\" rx=\"1\" fill=\"#3a3a3a\"/>\n    <g stroke=\"#3a3a3a\" stroke-width=\"2.6\" stroke-linecap=\"round\" fill=\"none\"><path d=\"M23 9 L30 5\"/><path d=\"M30 5 L40 10\"/><path d=\"M24 10 L29 20\"/></g>\n    <circle cx=\"32\" cy=\"1.9\" r=\"2.3\" fill=\"#3a3a3a\"/>"
+    },
+    "new-icon": {
+      "label": "Jump Kick",
+      "vb": "0 0 60 60",
+      "art": "\n    <circle cx=\"18.45\" cy=\"15.964\" r=\"6.083\" fill=\"#000000\"/>\n    <path fill=\"none\" stroke=\"#000000\" stroke-width=\"4.75\" stroke-linejoin=\"round\" d=\"M15.504 21.221 L18.158 32.044\"/>\n    <path fill=\"none\" stroke=\"#000000\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M5.905 20.405 L14.687 27.347\"/>\n    <path fill=\"none\" stroke=\"#000000\" stroke-width=\"3.25\" stroke-linejoin=\"round\" d=\"M4.754 19.922 L28.572 24.489\"/>\n    <path fill=\"none\" stroke=\"#000000\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M37.556 28.777 L15.094 33.27 L10.603 37.965 L26.122 35.515\"/>\n    <path fill=\"none\" stroke=\"#0080ff\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M43.275 26.326 L33.064 18.158\"/>\n    <path fill=\"none\" stroke=\"#0080ff\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M42.866 32.044 L34.902 40.619\"/>\n    <path fill=\"none\" stroke=\"#0080ff\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M45.112 24.693 L35.106 11.828\"/>\n    <path fill=\"none\" stroke=\"#0080ff\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M43.683 30.614 L39.395 44.704 L39.395 44.909\"/>\n    <path fill=\"none\" stroke=\"#0080ff\" stroke-width=\"3.5\" stroke-linejoin=\"round\" d=\"M45.52 22.243 L42.867 32.861\"/>\n    <ellipse cx=\"46.542\" cy=\"16.628\" rx=\"2.655\" ry=\"2.757\" fill=\"#0080ff\" stroke=\"#0080ff\" stroke-width=\"6.5\" stroke-linejoin=\"round\"/>\n    <path fill=\"none\" stroke=\"#000000\" stroke-width=\"1\" stroke-linejoin=\"round\" d=\"M3.048 46.338 L56.14 45.726\"/>\n    <path fill=\"none\" stroke=\"#000000\" stroke-width=\"1\" stroke-linejoin=\"round\" d=\"M5.294 48.379 L53.485 47.562\"/>\n    <path fill=\"none\" stroke=\"#000000\" stroke-width=\"1\" stroke-linejoin=\"round\" d=\"M10.194 50.421 L49.605 49.809\"/>\n  "
     }
   },
   "shapes": {
@@ -125,10 +130,6 @@
     "pumpkin": {
       "label": "Pumpkin",
       "points": "43.3 3.7;57.3 4.7;55.3 22.7;64.7 20.3;74.3 19.3;85.3 21.3;93.3 26.3;96.7 36.7;97.7 47.3;97 58.7;95.3 67;93 77;89 85.7;82.3 92.3;73.7 97;66.3 96.3;58.3 95;50.3 97.3;43.3 95.3;35.7 96.3;28.3 96.7;22.3 92.7;15 86.3;8.7 79.3;5.7 69;4 56;4 43;6.7 32.3;12 24.3;19.7 21;28.3 18.7;38 20;47.3 22"
-    },
-    "school": {
-      "label": "SCHOOL",
-      "points": "50 0;93 25;93 75;50 100;7 75;7 25;31.5 40.5"
     }
   }
 }
