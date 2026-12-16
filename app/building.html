@@ -548,8 +548,8 @@ function render(){
  const defs=svgEl("defs");
  const pat=svgEl("pattern",{id:"grid",width:gridSize,height:gridSize,patternUnits:"userSpaceOnUse"},defs);
  svgEl("path",{d:`M ${gridSize} 0 L 0 0 0 ${gridSize}`,fill:"none",stroke:"#e4e9ec","stroke-width":1},pat);
- svgEl("rect",{x:0,y:0,width:W,height:H,fill:project.backgroundColor||"#fff"});
- if(showGrid)svgEl("rect",{x:0,y:0,width:W,height:H,fill:"url(#grid)"});
+ svgEl("rect",{x:0,y:0,width:W,height:H,fill:project.backgroundColor||"#fff","data-bg":"1"});
+ if(showGrid)svgEl("rect",{x:0,y:0,width:W,height:H,fill:"url(#grid)","data-bg":"1"});
  for(const o of objects())drawObject(o);
  $("scene").style.transform=`translate(-50%,-50%) translate(${pan.x}px,${pan.y}px) scale(${zoom})`;
  $("floorTitle").textContent=floor().name;
@@ -932,8 +932,25 @@ $("exportBtn").onclick=async()=>{
  const img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=W*2;c.height=H*2;const ctx=c.getContext("2d");ctx.scale(2,2);ctx.fillStyle=project.backgroundColor||"#fff";ctx.fillRect(0,0,W,H);ctx.drawImage(img,0,0,W,H);c.toBlob(b=>{downloadBlob(b,safeName(floor().name)+".png");URL.revokeObjectURL(url);});};img.onerror=()=>{URL.revokeObjectURL(url);notify("Export failed","This browser could not render the SVG export.");};img.src=url;
 };
 // For the map's Tools page: the current floor as a picture, and a button that sends it straight to an interior's Indoor Plan
+// the drawn things on the current floor, measured on the page: [x, y, width, height] in drawing units, or null if nothing is drawn
+function drawnBox(){const svg=$("drawing"),inv=svg.getScreenCTM().inverse();let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+ [...svg.children].forEach(el=>{if(el.tagName==="defs"||el.getAttribute("data-bg"))return;let b;try{b=el.getBBox();}catch(e){return;}if(!b.width&&!b.height)return;const m=inv.multiply(el.getScreenCTM());
+  [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].forEach(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(m);x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y);});});
+ return isFinite(x0)?[x0,y0,x1-x0,y1-y0]:null;}
+// the floor as a picture for the map: grid and selection off, cropped to the drawing plus a margin, the same crop on every floor
+window.bldMapPng=()=>new Promise((res,rej)=>{
+ const keep={grid:showGrid,sel:selectedId,fi:floorIndex};showGrid=false;selectedId=null;
+ let box=null;project.floors.forEach((f,i)=>{floorIndex=i;render();const b=drawnBox();if(!b)return;box=box?[Math.min(box[0],b[0]),Math.min(box[1],b[1]),Math.max(box[0]+box[2],b[0]+b[2])-Math.min(box[0],b[0]),Math.max(box[1]+box[3],b[1]+b[3])-Math.min(box[1],b[1])]:b;});
+ floorIndex=keep.fi;render();
+ const pad=40,bx=box?[Math.max(0,box[0]-pad),Math.max(0,box[1]-pad)]:[0,0],bw=box?Math.min(W-bx[0],box[2]+pad*2):W,bh=box?Math.min(H-bx[1],box[3]+pad*2):H;
+ const source=$("drawing").cloneNode(true);source.setAttribute("xmlns",NS);source.setAttribute("viewBox",bx[0]+" "+bx[1]+" "+bw+" "+bh);source.setAttribute("width",bw);source.setAttribute("height",bh);
+ showGrid=keep.grid;selectedId=keep.sel;render();
+ const k=Math.min(3,4096/Math.max(bw,bh)),url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(source)],{type:"image/svg+xml;charset=utf-8"})),img=new Image();
+ img.onload=()=>{const c=document.createElement("canvas");c.width=Math.round(bw*k);c.height=Math.round(bh*k);const ctx=c.getContext("2d");ctx.fillStyle=project.backgroundColor||"#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
+  c.toBlob(b=>{URL.revokeObjectURL(url);res({blob:b,name:floor().name,title:project.title});});};
+ img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("This browser could not draw the plan."));};img.src=url;});
 window.bldFloorPng=()=>new Promise((res,rej)=>{const source=$("drawing").cloneNode(true);source.setAttribute("xmlns",NS);const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(source)],{type:"image/svg+xml;charset=utf-8"}));const img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=W*2;c.height=H*2;const ctx=c.getContext("2d");ctx.scale(2,2);ctx.fillStyle=project.backgroundColor||"#fff";ctx.fillRect(0,0,W,H);ctx.drawImage(img,0,0,W,H);c.toBlob(b=>{URL.revokeObjectURL(url);res({blob:b,name:floor().name,title:project.title});});};img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("This browser could not draw the plan."));};img.src=url;});
-(()=>{let ed=null;try{ed=window.parent!==window&&window.parent.ETSEditor;}catch(e){}if(!ed||!ed.sendPlan)return;const b=document.createElement("button");b.id="sendBtn";b.textContent=ed.planTarget?"Use This Map":"Send to Indoor Plan";b.style.cssText="background:#0B7A75;color:#fff;border-color:#0B7A75;font-weight:700";b.onclick=async()=>{try{ed.sendPlan(await window.bldFloorPng());}catch(e){notify("Couldn't send",e.message);}};$("exportBtn").before(b);})();
+(()=>{let ed=null;try{ed=window.parent!==window&&window.parent.ETSEditor;}catch(e){}if(!ed||!ed.sendPlan)return;const b=document.createElement("button");b.id="sendBtn";b.textContent=ed.planTarget?"Use This Map":"Send to Indoor Plan";b.style.cssText="background:#0B7A75;color:#fff;border-color:#0B7A75;font-weight:700";b.onclick=async()=>{try{ed.sendPlan(await window.bldMapPng());}catch(e){notify("Couldn't send",e.message);}};$("exportBtn").before(b);})();
 document.querySelectorAll(".swatch").forEach(b=>b.onclick=()=>{const o=getSelected();if(o){o.color=b.dataset.color;render();}});
 document.addEventListener("keydown",e=>{
  if(["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName))return;

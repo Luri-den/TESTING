@@ -67,7 +67,7 @@
   const short = f => f.properties.display_name.split(",").slice(0, 3).join(",");
   const editMap = (fn, label) => ED.change("map.json", f => { f.data = f.data || {}; fn(f.data); }, label);
   const ownMap = () => !!(ED.data.map && ED.data.map.backdrop && (ED.data.map.backdrop.floors || []).length);
-  const fitOwn = () => setTimeout(() => { const c = ((ED.data.map || {}).backdrop || {}).corners || ED.planCorners; if (c && ED.map) ED.map.fitBounds(ED.bounds(c), { padding: 40, duration: 600 }); }, 500);
+  const fitOwn = () => setTimeout(() => { if (ED.fitPlan) ED.fitPlan(true); }, 300);
   const outlineFeature = () => { const o = ED.data.map && ED.data.map.outline; return o ? (o.type === "FeatureCollection" ? o.features[0] : o) : null; };
   const putSite = (pairs, label) => ED.change("site.csv", f => { Object.entries(pairs).forEach(([k, v]) => { const r = f.rows.find(x => x.KEY === k); if (r) r.VALUE = v; else f.rows.push({ KEY: k, VALUE: v }); }); }, label);
   const boundsNow = () => { const b = ["BOUNDS_WEST", "BOUNDS_SOUTH", "BOUNDS_EAST", "BOUNDS_NORTH"].map(k => parseFloat(S(k))); return b.every(isFinite) ? [[b[0], b[1]], [b[2], b[3]]] : null; };
@@ -394,7 +394,7 @@
     { only: "map", part: "Your First Place", title: "Add Your First Place",
       body: () => {
         const p = place();
-        return "<p>A <b>place</b> is anything with a spot on the map: a building, a grave, a business, a historical marker. Visitors tap it and a card slides up with its words, photos and audio.</p>" +
+        return "<p>A <b>place</b> is anything with a spot on the map: " + (ownMap() ? "a booth, a room, a machine, a display, a stage." : "a building, a grave, a business, a historical marker.") + " Visitors tap it and a card slides up with its words, photos and audio.</p>" +
           (p ? '<label class="ed-field"><span class="ed-label">Its Name</span><input class="ed-input" data-pname value="' + esc(p.NAME === "New Place" ? "" : p.NAME) + '" placeholder="Old Courthouse"></label>' +
             '<label class="ed-field"><span class="ed-label">A Few Words (Optional)</span><textarea class="ed-input" rows="3" data-ptext placeholder="Built in 1890…">' + esc(p.TEXT || "") + '</textarea><small class="ed-help">Photos, audio, links and more go in its panel later.</small></label>' +
             '<div class="ed-btnrow"><button type="button" class="ed-btn" data-tap>Move It</button></div>'
@@ -402,7 +402,7 @@
       },
       wire: (m, redraw) => {
         m.querySelector("[data-tap]").addEventListener("click", () => {
-          hideCard(true); if (area) fit(area, false);
+          hideCard(true); if (ownMap() && ED.fitPlan) ED.fitPlan(false); else if (area) fit(area, false);
           ED.setMode({ title: "Tap the map where your place is.", text: "Zoom in first if you want to be exact.", doneText: "Cancel", onDone: () => hideCard(false),
             onMapClick: ll => {
               ED.setMode(null); hideCard(false);
@@ -571,7 +571,7 @@
     const back = document.getElementById("edModal");
     back.classList.add("su-peek", "tut-on"); document.body.classList.add("tut-running");
     showBox();
-    if (s.fitTo === "box") fitBox(animateFit); else if (area) fit(area, animateFit);
+    if (ownMap() && ED.fitPlan) ED.fitPlan(animateFit); else if (s.fitTo === "box") fitBox(animateFit); else if (area) fit(area, animateFit);
   }
   function go(d) {
     let n = at + d;
@@ -611,6 +611,7 @@
       '<div class="ed-btnrow"><button type="button" class="ed-btn ed-primary" data-start>Start the Tutorial From the Beginning</button></div><div class="ed-btnrow tut-parts">' + partBtns + "</div>" +
       '<input class="ed-input" data-hq placeholder="Search the topics: tour, photo, passport…"><div class="tut-cards help">' + keys.map(k => '<div class="tut-card" data-k="' + k + '"><b>' + esc(T[k].title) + "</b><p>" + esc(T[k].text) + '</p><button type="button" class="ed-btn ed-small" data-show="' + k + '">Show Me</button></div>').join("") + "</div>" +
       "<h3>Words Used Here</h3><dl class=\"tut-gloss\">" + GLOSSARY.map(([w, d]) => "<dt>" + esc(w) + "</dt><dd>" + esc(d) + "</dd>").join("") + "</dl>" +
+      '<p class="ed-note ed-version">Program version ' + ED.VERSION + '. After Update the Program, reload with Ctrl+Shift+R; this number changes when the update took.</p>' +
       '<h3>Your Unpublished Work</h3><p class="ed-note">It\'s saved in this browser as you go, with a backup every few minutes.</p><div class="ed-btnrow"><button type="button" class="ed-btn" data-recover>Recover Earlier Work…</button></div>' +
       '<h3>Settings</h3><label class="ed-toggle"><input type="checkbox" data-adv' + (ED.advanced() ? " checked" : "") + '><span class="ed-switch"></span><span class="ed-tl"><b>Advanced Settings</b><small>Off (Basic): fonts, wording, button layout, embed code and other less-used settings are tucked away. Anything a place already uses still shows.</small></span></label>' +
       '<label class="ed-toggle"><input type="checkbox" data-gs' + (store.get("gs_hidden", 0) ? "" : " checked") + '><span class="ed-switch"></span><span class="ed-tl"><b>Getting Started List</b><small>The checklist in the corner of the map.</small></span></label>' +

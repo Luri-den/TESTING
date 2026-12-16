@@ -102,6 +102,8 @@ Everything works without a mouse, in the editor, the website and the map:
 
 When there's a new version, don't upload it by hand. In the editor, press **Publish**, then **Update the Program…**, and pick the update ZIP. Only program files go to GitHub; your places, photos, happenings, website and settings are never sent, even if the ZIP has a data folder in it. Files that haven't changed are skipped. It's one publish, so **Restore → Undo This Publish** takes it back. In about a minute, reload the editor with Ctrl+Shift+R.
 
+To check which version is running, open **Help**: the top of it says "Program version" and a date. The Update the Program window shows it too. If the date hasn't changed after an update, GitHub Pages hasn't finished, or the browser kept the old copy: wait a minute, then reload with Ctrl+Shift+R (Cmd+Shift+R on a Mac).
+
 Why a marker isn't showing: an item's settings say so at the top (no map spot, a category that starts off, a story or photo spot waiting for zoom, or inside a group).
 
 ## The Website
@@ -125,6 +127,8 @@ Any site can use its own picture as the whole map instead of streets: a floor pl
 
 - **In the first-time setup:** on **Where Is It?**, under **Or Use Your Own Map**, pick **Upload a Picture** or **Create Your Own**. Create Your Own opens the Building Designer, where you draw walls, rooms, booths, aisles and labels; **Use This Map** puts the drawing straight on the map. Once your own map is in place, the setup skips the street-only steps (the outline and the visitor area). A Shop or Venue site sees this choice first.
 - **Later:** in the **Map** panel, under **Your Own Map Instead of Streets**.
+
+**Use This Map** sends only what you drew: the grid and the selection handles are left out, and the empty sheet around the drawing is trimmed off (with the same trim on every floor, so floors still line up). For any picture with a plain border, the map, the editor and the website's Map block open on the drawn part, not on the empty margin, so a small building on a big sheet fills the frame. The website's Map block preview also shows a plan you haven't published yet.
 
 Add upstairs floors in the same place; each floor gets a button on the map, and each place's **Floor** puts it on one. A drawing sent again from the Building Designer under the same floor name replaces that floor's picture instead of adding a copy. **Go Back to Streets…** undoes it. From Tools → Building Designer, **Send to Indoor Plan** now offers this map as well as any inside maps.
 

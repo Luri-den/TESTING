@@ -28,7 +28,10 @@
   const SCOPE = location.pathname.replace(/[^/]*$/, "");
   const KEY = k => "ets:" + SCOPE + ":" + k;
   const draftText = path => { try { return localStorage.getItem(KEY("draft:" + path)); } catch (e) { return null; } };
-  const draftMedia = file => { try { const ed = window.opener && window.opener.ETSEditor; return ed && ed.pendingUrl ? ed.pendingUrl(file) : ""; } catch (e) { return ""; } };
+  // the editor holding unpublished pictures: the window that opened the Preview, or the page this one sits in
+  // (the website's map block is a frame inside the website, which is a frame inside the editor)
+  const findEditor = () => { let w = window; for (let i = 0; i < 4 && w; i++) { try { if (w.ETSEditor) return w.ETSEditor; if (w.opener && w.opener.ETSEditor) return w.opener.ETSEditor; } catch (e) {} if (w.parent === w) break; w = w.parent; } return null; };
+  const draftMedia = file => { try { const ed = findEditor(); return ed && ed.pendingUrl ? ed.pendingUrl(file) : ""; } catch (e) { return ""; } };
   const REDUCED = SAFE || matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = id => document.getElementById(id);
   const problems = [];
@@ -1313,7 +1316,7 @@
     setTouring(on) { touringNow = !!on; cluster(); document.body.classList.toggle("touring", !!on); if (on) { closeMenus(); OPEN_GROUP = null; refreshMarkerVisibility(); } },
     openCard, closeMenus, boundsOf, sheetPad, desktop, getCSV, getJSON, dataUrl, iconDataUrl, clipFor, GLYPHS, FIXED, ICON, openLightbox, loadFeature: n => loadFeature(n),
     addFilter(f) { FILTERS.push(f); }, refreshMarkers: () => refreshMarkerVisibility(), markerEl: id => (MARKERS.get(id) || {}).el,
-    setHome(f) { HOME_OVERRIDE = f; }, get deepLink() { return DEEP; }, goHome: a => goHome(a), set noRealPlace(v) { NO_REAL_PLACE = !!v; }, get noRealPlace() { return NO_REAL_PLACE; },
+    setHome(f) { HOME_OVERRIDE = f; }, get deepLink() { return DEEP; }, get still() { return STILL; }, goHome: a => goHome(a), set noRealPlace(v) { NO_REAL_PLACE = !!v; }, get noRealPlace() { return NO_REAL_PLACE; },
     EMBED, SAFE, DEBUG, get NIGHT() { return NIGHT; }, get styleMode() { return STYLE_MODE; }, groupOf: it => it.PART_OF ? DATA.byId.get(it.PART_OF) : null,
     get openItem() { return SHEET.item; }, fixed: k => FIXED[k],
     fitTo(ids) { const pts = ids.map(id => DATA.byId.get(id)).filter(i => i && i.hasPos).map(i => [i.lng, i.lat]);

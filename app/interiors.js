@@ -34,11 +34,33 @@
   const loadImg = url => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("couldn't read " + url)); i.src = url; });
   function candidates(file) {
     if (/^(https?:)?\/\//i.test(file) || file.startsWith("data:")) return [file];
+    const draft = C.mediaUrl(file); if (draft.startsWith("blob:")) return [draft];      // the editor's Preview: a plan not published yet
     const list = [];
     if (C.EVENT) list.push(C.BASE + "events/" + C.EVENT.name + "/media/" + file);
     list.push(C.BASE + "media/" + file);
     return list;
   }
+  // The part of a picture that has something on it, as [left, top, right, bottom] fractions, judged against the colour (faint grid lines don't count)
+  // of its top-left corner. A plan drawn small on a big sheet is then fitted by the drawing, not by the empty sheet.
+  // null when the picture is full (a photo, a scan) or can't be read.
+  function contentBox(img) {
+    try {
+      const nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height, k = Math.min(1, 240 / Math.max(nw, nh));
+      const w = Math.max(1, Math.round(nw * k)), h = Math.max(1, Math.round(nh * k)), c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data, bg = [d[0], d[1], d[2], d[3]];
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (Math.abs(d[i] - bg[0]) > 40 || Math.abs(d[i + 1] - bg[1]) > 40 || Math.abs(d[i + 2] - bg[2]) > 40 || Math.abs(d[i + 3] - bg[3]) > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      if (x1 < 0) return null;
+      const m = 0.03 * Math.max(w, h), b = [Math.max(0, (x0 - m) / w), Math.max(0, (y0 - m) / h), Math.min(1, (x1 + 1 + m) / w), Math.min(1, (y1 + 1 + m) / h)];
+      return b[2] - b[0] > 0.9 && b[3] - b[1] > 0.9 ? null : b;
+    } catch (e) { return null; }
+  }
+  // the four corners of that part, from the picture's own corners (top-left, top-right, bottom-right, bottom-left)
+  const partCorners = (cs, b) => { const at = (u, v) => [0, 1].map(j => cs[0][j] * (1 - u) * (1 - v) + cs[1][j] * u * (1 - v) + cs[2][j] * u * v + cs[3][j] * (1 - u) * v); return [at(b[0], b[1]), at(b[2], b[1]), at(b[2], b[3]), at(b[0], b[3])]; };
   async function rasterize(file) {
     let lastErr = null;
     for (const url of candidates(file)) {
@@ -54,19 +76,20 @@
           const k = Math.min(2, MAX_SIDE / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k);
           el.setAttribute("width", W); el.setAttribute("height", H); if (!(vb.length === 4)) el.setAttribute("viewBox", "0 0 " + w + " " + h);
           const bu = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)], { type: "image/svg+xml;charset=utf-8" }));
-          try { const img = await loadImg(bu), c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(img, 0, 0, W, H); return { url: c.toDataURL("image/png"), w: W, h: H }; }
+          try { const img = await loadImg(bu), c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(img, 0, 0, W, H); return { url: c.toDataURL("image/png"), w: W, h: H, box: contentBox(c) }; }
           finally { URL.revokeObjectURL(bu); }
         }
         const img = await loadImg(url), nw = img.naturalWidth, nh = img.naturalHeight;
-        if (Math.max(nw, nh) <= MAX_SIDE) return { url, w: nw, h: nh };
+        if (Math.max(nw, nh) <= MAX_SIDE) return { url, w: nw, h: nh, box: contentBox(img) };
         const k = MAX_SIDE / Math.max(nw, nh), c = document.createElement("canvas"); c.width = Math.round(nw * k); c.height = Math.round(nh * k);
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        return { url: c.toDataURL("image/jpeg", 0.88), w: c.width, h: c.height };
+        return { url: c.toDataURL("image/jpeg", 0.88), w: c.width, h: c.height, box: contentBox(c) };
       } catch (e) { lastErr = e; }
     }
     throw lastErr || new Error("couldn't read " + file);
   }
-  const getFloor = f => cache[f.id] || (cache[f.id] = rasterize(f.image));
+  const boxes = {};                                       // the drawn part of each floor's picture, once it has been read
+  const getFloor = f => cache[f.id] || (cache[f.id] = rasterize(f.image).then(r => { boxes[f.id] = r.box; return r; }));
 
   // Without corners, the plan sits on a made-up patch near 0,0 about 670 m wide, keeping its proportions
   function fictionCorners(w, h) { const hw = 0.003, hh = hw * (h / w); return [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]]; }
@@ -88,7 +111,9 @@
   function home(dur) {
     if (!corners) { pendingHome = dur; return; }
     const map = C.map; if (!map) return;
-    map.fitBounds(bboxOf(corners), { padding: { top: 150, bottom: 40, left: 40, right: 40 }, duration: dur || 0 });
+    // the website's still preview has no buttons over the map, so the plan can fill it
+    const box = boxes[floor.id];
+    map.fitBounds(bboxOf(box ? partCorners(corners, box) : corners), { padding: C.still ? 12 : { top: 150, bottom: 40, left: 40, right: 40 }, duration: dur || 0 });
   }
   C.setHome(home);
 

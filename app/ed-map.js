@@ -46,10 +46,32 @@
 
   // pictures on the map: the old map being pinned, or the indoor plan
   const imgCache = {};
+  // The part of a picture that has something on it, as [left, top, right, bottom] fractions, judged against the colour (faint grid lines don't count)
+  // of its top-left corner. A plan drawn small on a big sheet is then fitted by the drawing, not by the empty sheet.
+  // null when the picture is full (a photo, a scan) or can't be read.
+  function contentBox(img) {
+    try {
+      const nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height, k = Math.min(1, 240 / Math.max(nw, nh));
+      const w = Math.max(1, Math.round(nw * k)), h = Math.max(1, Math.round(nh * k)), c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data, bg = [d[0], d[1], d[2], d[3]];
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (Math.abs(d[i] - bg[0]) > 40 || Math.abs(d[i + 1] - bg[1]) > 40 || Math.abs(d[i + 2] - bg[2]) > 40 || Math.abs(d[i + 3] - bg[3]) > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      if (x1 < 0) return null;
+      const m = 0.03 * Math.max(w, h), b = [Math.max(0, (x0 - m) / w), Math.max(0, (y0 - m) / h), Math.min(1, (x1 + 1 + m) / w), Math.min(1, (y1 + 1 + m) / h)];
+      return b[2] - b[0] > 0.9 && b[3] - b[1] > 0.9 ? null : b;
+    } catch (e) { return null; }
+  }
+  // the four corners of that part, from the picture's own corners (top-left, top-right, bottom-right, bottom-left)
+  const partCorners = (cs, b) => { const at = (u, v) => [0, 1].map(j => cs[0][j] * (1 - u) * (1 - v) + cs[1][j] * u * (1 - v) + cs[2][j] * u * v + cs[3][j] * (1 - u) * v); return [at(b[0], b[1]), at(b[2], b[1]), at(b[2], b[3]), at(b[0], b[3])]; };
   async function picture(file, folder) {
-    const key = (folder || "") + file;
-    if (imgCache[key]) return imgCache[key];
+    // remembered by where the picture is right now: a new upload under the same name gets a new address, so it's read again
     const src = /^(https?:)?\/\//.test(file) ? file : ED.mediaSrc(file.replace(/^overlays\//, ""), folder);
+    const key = src || (folder || "") + file;
+    if (imgCache[key]) return imgCache[key];
     const p = (async () => {
       let url = src;
       if (/\.svg(\?|$)/i.test(file)) {          // drawings are painted to a picture first
@@ -60,10 +82,10 @@
         const bu = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(d)], { type: "image/svg+xml" }));
         const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = bu; });
         const c = document.createElement("canvas"); c.width = w * 2; c.height = hh * 2; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        url = c.toDataURL("image/png"); return { url, w, h: hh };
+        url = c.toDataURL("image/png"); return { url, w, h: hh, box: contentBox(c) };
       }
       const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("couldn't read " + file)); i.src = url; });
-      return { url, w: img.naturalWidth, h: img.naturalHeight };
+      return { url, w: img.naturalWidth, h: img.naturalHeight, box: contentBox(img) };
     })();
     imgCache[key] = p; p.catch(() => { delete imgCache[key]; });
     return p;
@@ -76,9 +98,10 @@
     if (ED.current() === "map") {
       const ov = (mapData().overlays || [])[selOverlay];
       if (ov && ov.corners) want.push({ id: "ed-img-ov", file: ov.file, folder: overlayPath(ov).slice(0, -ov.file.split("/").pop().length), name: ov.file.split("/").pop(), corners: ov.corners, opacity: 0.65 });
-      const bd = mapData().backdrop;
-      if (bd && (bd.floors || []).length) { const f = bd.floors[Math.min(floorShown, bd.floors.length - 1)]; want.push({ id: "ed-img-bd", file: f.image, folder: ED.mediaDir(), name: f.image, corners: bd.corners || null, opacity: 1, plan: true }); }
     }
+    // your own map (a floor plan or a picture) is the map itself, so it shows on every panel, not only the Map panel
+    const bd = mapData().backdrop;
+    if (bd && (bd.floors || []).length) { const f = bd.floors[Math.min(floorShown, bd.floors.length - 1)]; want.push({ id: "ed-img-bd", file: f.image, folder: ED.mediaDir(), name: f.image, corners: bd.corners || null, opacity: 1, plan: true }); }
     ["ed-img-ov", "ed-img-bd"].forEach(id => { if (!want.some(w => w.id === id)) { if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(id)) m.removeSource(id); } });
     for (const w of want) {
       try {
@@ -87,10 +110,20 @@
         if (m.getLayer(w.id)) m.removeLayer(w.id); if (m.getSource(w.id)) m.removeSource(w.id);
         m.addSource(w.id, { type: "image", url: pic.url, coordinates: corners });
         m.addLayer({ id: w.id, type: "raster", source: w.id, paint: { "raster-opacity": w.opacity } }, m.getLayer("ed-outline") ? "ed-outline" : undefined);
-        if (w.plan && !w.corners) ED.planCorners = corners;
+        if (w.plan) { if (!w.corners) ED.planCorners = corners; ED.planBox = pic.box || null; if (wantPlanFit !== null) { const a = wantPlanFit; wantPlanFit = null; m.fitBounds(ED.bounds(ED.planView()), { padding: 40, duration: a ? 600 : 0 }); } }
       } catch (e) { ED.toast("A picture couldn't be shown: " + e.message); }
     }
   }
+  // show the whole plan; if its picture hasn't been measured yet, as soon as it has
+  let wantPlanFit = null;
+  // the drawn part of your own map (all of it when the picture is full)
+  ED.planView = () => { const c = (mapData().backdrop || {}).corners || ED.planCorners; return c && ED.planBox ? partCorners(c, ED.planBox) : c; };
+  ED.fitPlan = anim => {
+    const bd = mapData().backdrop; if (!bd || !(bd.floors || []).length || !ED.map) return false;
+    const c = bd.corners || ED.planCorners;
+    if (c) ED.map.fitBounds(ED.bounds(ED.planView()), { padding: 40, duration: anim ? 600 : 0 }); else { wantPlanFit = !!anim; drawImages(); }
+    return true;
+  };
   const fiction = (w, hh) => { const hw = 0.003, k = hw * (hh / w); return [[-hw, k], [hw, k], [hw, -k], [-hw, -k]]; };
 
   // draggable pins: an old map's four corners, or the outline's points
@@ -260,7 +293,7 @@
     ui.select(g, "In", (bd.scale && bd.scale.unit) || "ft", [["ft", "Feet"], ["m", "Meters"]], v => set(b => { b.scale = Object.assign({ across: 100 }, b.scale || {}, { unit: v }); }, "scale"));
     ui.toggle(sec, "Pinned to the Real World", !!bd.corners, on => { if (on) { const b0 = ED.map.getBounds(), w = b0.getWest(), e = b0.getEast(), s = b0.getSouth(), n = b0.getNorth(), dx = (e - w) * .2, dy = (n - s) * .2; set(b => { b.corners = [[w + dx, n - dy], [e - dx, n - dy], [e - dx, s + dy], [w + dx, s + dy]].map(c => [+c[0].toFixed(6), +c[1].toFixed(6)]); }, "pin plan"); selOverlay = -2; } else set(b => { delete b.corners; }, "unpin plan"); ED.rerender(); },
       "On: the plan sits at its true place, so Near Me and Open in Maps work. Drag its corners to line it up. Off: it floats on its own, and those switch off.");
-    ui.buttons(sec, [{ text: "Show the Plan", onClick: () => { const c = bd.corners || ED.planCorners; if (c) ED.map.fitBounds(ED.bounds(c), { padding: 30, duration: 500 }); } }]);
+    ui.buttons(sec, [{ text: "Show the Plan", onClick: () => { const c = ED.planView(); if (c) ED.map.fitBounds(ED.bounds(c), { padding: 30, duration: 500 }); } }]);
     if (main) ui.buttons(sec, [{ text: "Go Back to Streets…", danger: true, onClick: () => ED.confirm("Go back to streets?", "The floor plan comes off the map (its pictures stay in your files, so you can add it again). " + (bd.corners ? "Places stay where they are on the real map." : "The plan isn't pinned to the real world, so places put on it sit at a made-up spot off the coast of Africa until you move them."), "Back to Streets", () => editMap(d => { d.backdrop = null; }, "streets again")) }]);
   }
   // a floor (or the whole map) from a picture; a floor with the same name gets the new picture instead of a second copy
@@ -268,19 +301,21 @@
     if (!file) return;
     let blob = file, ext = (file.name.split(".").pop() || "png").toLowerCase();
     if (!/svg/.test(file.type) && ext !== "svg") { const r = await ED.shrinkPhoto(file, 4096, 0); blob = r.main; ext = r.ext; }
-    const name = "plans/" + (ED.slug(file.name.replace(/\.[^.]+$/, "")) || "map") + "." + ext;
+    const base = "plans/" + (ED.slug(file.name.replace(/\.[^.]+$/, "")) || "map"), floors = (mapData().backdrop || {}).floors || [];
+    const taken = p => floors.some(f => f.image === p);
+    const name = taken(base + "." + ext) ? base + "-" + Date.now().toString(36).slice(-5) + "." + ext : base + "." + ext;
     ED.addPending(ED.mediaDir() + name, blob);
     set(b => {
       b.floors = b.floors || [];
       const hit = floorName && b.floors.find(f => String(f.name).toLowerCase() === String(floorName).toLowerCase());
-      if (hit) hit.image = name; else b.floors.push({ id: "floor" + (b.floors.length + 1), name: floorName || (b.floors.length ? "Floor " + (b.floors.length + 1) : "Ground Floor"), image: name });
+      if (hit) { if (hit.image !== name && ED.dropPending) ED.dropPending(ED.mediaDir() + hit.image); hit.image = name; } else b.floors.push({ id: "floor" + (b.floors.length + 1), name: floorName || (b.floors.length ? "Floor " + (b.floors.length + 1) : "Ground Floor"), image: name });
     }, "added floor");
     floorShown = (mapData().backdrop.floors || []).length - 1;
-    ED.rerender(); setTimeout(() => { const c = (mapData().backdrop || {}).corners || ED.planCorners; if (c && ED.map) ED.map.fitBounds(ED.bounds(c), { padding: 30 }); }, 600);
+    ED.rerender(); setTimeout(() => { const c = ED.planView(); if (c && ED.map) ED.map.fitBounds(ED.bounds(c), { padding: 30 }); }, 600);
   }
 
   // your own map, from the setup or the Building Designer: the picture becomes the main map (or replaces the floor of that name)
-  ED.useOwnMap = (file, floorName) => addFloor(file, (fn, label) => editMap(d => { d.backdrop = d.backdrop || { title: "", background: "#F4F1EA", floors: [] }; fn(d.backdrop); }, label), floorName);
+  ED.useOwnMap = (file, floorName) => { ED.planCorners = null; ED.planBox = null; return addFloor(file, (fn, label) => editMap(d => { d.backdrop = d.backdrop || { title: "", background: "#F4F1EA", floors: [] }; fn(d.backdrop); }, label), floorName).then(() => ED.fitPlan(true)); };
   ED.panel("map", { title: "Map", render, onShow: () => { selOverlay = -1; outlineEdit = false; refresh(); } });
   const show0 = ED.show; ED.show = id => { show0(id); if (id !== "map") { selOverlay = -1; outlineEdit = false; } refresh(); };
 })();
