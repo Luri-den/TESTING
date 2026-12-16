@@ -1,5 +1,15 @@
 {
   "outline": null,
   "overlays": [],
-  "backdrop": null
+  "backdrop": {
+    "title": "",
+    "background": "#F4F1EA",
+    "floors": [
+      {
+        "id": "floor1",
+        "name": "Ground Floor",
+        "image": "plans/ground-floor.webp"
+      }
+    ]
+  }
 }
