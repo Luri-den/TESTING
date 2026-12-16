@@ -25,7 +25,7 @@
   function render(side) {
     const D = ED.data;
     ui.head(side, "Items", "Places, Photo Spots and Stories. Tap one to edit it, or drag its marker to move it.");
-    ui.buttons(side, [{ text: "+ Add a Place", primary: true, onClick: () => startAdd("place") }, { text: "+ Photo Spot", onClick: () => startAdd("photospot") }, { text: "+ Story", onClick: () => startAdd("story") }, { text: "Add Many Photos at Once", onClick: () => addManyPhotos(), title: "Each photo goes to the place its file name matches" }, { text: "Bring In From a Spreadsheet", onClick: importSheet, title: "Paste rows from Excel or Google Sheets, or pick a CSV file" }]);
+    ui.buttons(side, [{ text: "+ Add a Place", primary: true, onClick: () => startAdd("place") }, { text: "+ Photo Spot", onClick: () => startAdd("photospot") }, { text: "+ Story", onClick: () => startAdd("story") }, { text: "Place a Row…", onClick: () => placeRow(), title: "Tap the first and last of a row; the places go in evenly spaced" }, { text: "Add Many Photos at Once", onClick: () => addManyPhotos(), title: "Each photo goes to the place its file name matches" }, { text: "Bring In From a Spreadsheet", onClick: importSheet, title: "Paste rows from Excel or Google Sheets, or pick a CSV file" }]);
     const s = h("div", "ed-search"); s.innerHTML = '<input class="ed-input" type="search" placeholder="Find an item" aria-label="Find an item" value="' + esc(query) + '">';
     side.appendChild(s);
     const inp = s.querySelector("input");
@@ -237,6 +237,75 @@
   }
   ED.addManyPhotos = addManyPhotos;
 
+  /* ---------- Place a Row ---------- */
+  // For rows of machines, booths, stalls or shelves: tap the first and the last (where people stand), say how many, and the
+  // places without a spot (a group's, in their list order) or new places go in, evenly spaced. One Undo takes it all back.
+  const hasSpot = it => isFinite(parseFloat(it.LAT)) && isFinite(parseFloat(it.LONG));
+  function placeRow(groupId) {
+    ED.closeInspector();
+    const D = ED.data, SRC = "ed-rowprev";
+    let a = null, b = null, n = 0, fill = "", name = "Machine", stepping = false;
+    const counts = new Map(); D.items.forEach(x => { if (x.PART_OF) counts.set(x.PART_OF, (counts.get(x.PART_OF) || 0) + 1); });
+    const isGroup = it => counts.has(it.ID);
+    const waiting = g => D.items.filter(i => !hasSpot(i) && i.KIND !== "story" && !isGroup(i) && (g === "any" || i.PART_OF === g));
+    const groups = D.items.filter(i => isGroup(i) && waiting(i.ID).length);
+    fill = groupId && waiting(groupId).length ? groupId : groups.length ? groups[0].ID : waiting("any").length ? "any" : "new";
+    const source = () => fill === "new" ? [] : waiting(fill);
+    n = fill === "new" ? 10 : source().length;
+    const spots = () => !a || !b ? (a ? [a] : []) : n === 1 ? [a] : Array.from({ length: n }, (_, i) => [a[0] + (b[0] - a[0]) * i / (n - 1), a[1] + (b[1] - a[1]) * i / (n - 1)]);
+    const clear = () => { const m = ED.map; if (!m || !m.getLayer) return; if (m.getLayer(SRC)) m.removeLayer(SRC); if (m.getSource(SRC)) m.removeSource(SRC); };
+    const draw = () => {
+      const m = ED.map; if (!m || !ED.styleReady()) return;
+      const data = { type: "FeatureCollection", features: spots().map((p, i) => ({ type: "Feature", properties: { n: i + 1 }, geometry: { type: "Point", coordinates: p } })) };
+      const src = m.getSource(SRC); if (src && src.setData) { src.setData(data); return; }
+      m.addSource(SRC, { type: "geojson", data }); m.addLayer({ id: SRC, type: "circle", source: SRC, paint: { "circle-radius": 6, "circle-color": "#0B7A75", "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 2 } });
+    };
+    const go = mode => { stepping = true; ED.setMode(Object.assign(mode, { onEnd: () => { if (!stepping) clear(); } })); stepping = false; };
+    const tapped = f => ({ onMapClick: ll => f(ll), onMarkerClick: it => f([parseFloat(it.LONG), parseFloat(it.LAT)]) });
+    const note = () => {
+      if (fill === "new") return n + " new places, named " + name + " 1 to " + name + " " + n + ". Drag any one afterwards to fine-tune.";
+      const have = source().length, who = fill === "any" ? "places without a spot" : "places in " + (D.byId.get(fill).NAME || fill) + " without a spot";
+      return Math.min(have, n) + " " + who + " go in, in list order" + (have > n ? " (" + (have - n) + " more wait for the next row)" : n > have ? " (" + (n - have) + " spots stay empty)" : "") + ". The first one goes where you tapped first.";
+    };
+    const options = () => groups.map(g => [g.ID, (g.NAME || g.ID) + " (" + waiting(g.ID).length + " without a spot)"]).concat(waiting("any").length ? [["any", "Any Place Without a Spot (" + waiting("any").length + ")"]] : [], [["new", "New Places"]]);
+    const setup = () => go({
+      title: "Place a Row", text: note(), doneText: "Place Them",
+      extra: '<label class="em-ctl">How Many <input type="number" min="1" max="300" value="' + n + '" data-rn></label>' +
+        '<label class="em-ctl">Fill With <select data-rf>' + options().map(([v, t]) => '<option value="' + esc(v) + '"' + (v === fill ? " selected" : "") + ">" + esc(t) + "</option>").join("") + "</select></label>" +
+        (fill === "new" ? '<label class="em-ctl">Name Them <input type="text" value="' + esc(name) + '" data-rname></label>' : "") +
+        '<button type="button" class="ed-btn" data-rflip>Flip the Order</button><button type="button" class="ed-btn" data-rcancel>Cancel</button>',
+      wire: box => {
+        const txt = () => { const sm = box.querySelector(".em-text small"); if (sm) sm.textContent = note(); };
+        box.querySelector("[data-rn]").addEventListener("input", e => { const v = Math.round(+e.target.value); if (v >= 1 && v <= 300) { n = v; draw(); txt(); } });
+        box.querySelector("[data-rf]").addEventListener("change", e => { fill = e.target.value; n = fill === "new" ? n || 10 : source().length || n; setup(); draw(); });
+        const nm = box.querySelector("[data-rname]"); if (nm) nm.addEventListener("input", e => { name = e.target.value.trim() || "Machine"; txt(); });
+        box.querySelector("[data-rflip]").addEventListener("click", () => { [a, b] = [b, a]; draw(); ED.toast("Flipped: the first one now goes at the other end."); });
+        box.querySelector("[data-rcancel]").addEventListener("click", () => ED.setMode(null));
+      },
+      onDone: () => commit()
+    });
+    function commit() {
+      const pts = spots(), list = source().slice(0, pts.length); let made = 0;
+      if (!pts.length) return;
+      ED.change("items.csv", f => {
+        const blank = () => Object.fromEntries(f.cols.map(c => [c, ""]));
+        if (fill === "new") pts.forEach((p, i) => { f.rows.push(Object.assign(blank(), { ID: ED.newId("PL"), KIND: "place", NAME: name + " " + (i + 1), CATEGORY: D.cats.size === 1 ? [...D.cats.keys()][0] : "", LAT: p[1].toFixed(7), LONG: p[0].toFixed(7) })); made++; });
+        else {
+          list.forEach((it, i) => { const r = f.rows.find(x => x.ID === it.ID); if (r) { r.LAT = pts[i][1].toFixed(7); r.LONG = pts[i][0].toFixed(7); made++; } });
+          const g = fill !== "any" && f.rows.find(x => x.ID === fill);       // a group with no spot of its own goes in the middle of its row
+          if (g && !hasSpot(g)) { const mid = [(pts[0][0] + pts[pts.length - 1][0]) / 2, (pts[0][1] + pts[pts.length - 1][1]) / 2]; g.LAT = mid[1].toFixed(7); g.LONG = mid[0].toFixed(7); }
+        }
+      }, "placed a row");
+      ED.rerender(); ED.refreshMarkers();
+      ED.toast(made + (fill === "new" ? " new places" : " places") + " placed in a row. Drag any one to fine-tune; Undo takes the whole row back.");
+    }
+    go(Object.assign({ title: "Place a Row: tap the first one", text: "Tap where people stand in front of the first machine, booth or shelf in the row.", doneText: "Cancel" }, tapped(ll => {
+      a = ll; draw();
+      go(Object.assign({ title: "Now tap the last one in the row", text: "The rest go evenly in between.", doneText: "Cancel" }, tapped(ll2 => { b = ll2; draw(); setup(); })));
+    })));
+  }
+  ED.placeRow = placeRow;
+
   /* ---------- adding ---------- */
   function startAdd(kind, partOf) {
     ED.closeInspector();
@@ -335,6 +404,7 @@
     list.querySelectorAll("[data-out]").forEach(b => b.addEventListener("click", () => { const m = D.byId.get(b.dataset.out); set(m, "PART_OF", "", "took " + m.NAME + " out of " + g.NAME); ED.rerenderInspector(); ED.rerender(); }));
     sec.appendChild(list);
     ui.buttons(sec, [{ text: "Add Places", primary: true, onClick: () => addMembers(g) }, { text: "+ New Place in This Group", onClick: () => startAdd("place", g.ID) }]);
+    if (ms.length > 1) ui.buttons(sec, [{ text: "Place Its Members in a Row…", onClick: () => placeRow(g.ID), title: "Tap the first and last spot; the members without a spot go in, evenly spaced, in list order" }]);
     ui.select(sec, "Group Shape", g.SHAPE, shapeOptions("Site Default"), v => set(g, "SHAPE", v, "group shape"), "The marker shape for this group. Site Default comes from the Look panel. Hand-drawn shapes are made in Tools.");
     ui.select(sec, "Show Members", g.SHOW_MEMBERS, [["", "Site Default"], ["tap", "When Tapped"], ["always", "Always, When Zoomed In"]], v => set(g, "SHOW_MEMBERS", v, "show members"));
   }
@@ -638,6 +708,7 @@
       }, "Towns, villages and settlements. Each gets its own page on the website, and places, stories and photo spots can say which community they're in (In Community). Turning this on gives them the star shape if they had none.");
       if (ED.yes(c.COMMUNITIES) && c.SHAPE) { const same = [...ED.data.cats.values()].filter(x => x !== c && String(x.SHAPE || "circle") === c.SHAPE); if (same.length) ui.note(box, "Heads up: " + same.map(x => x.LABEL || x.CODE).join(", ") + (same.length === 1 ? " uses" : " use") + " the same shape, so communities won't stand out. Pick a shape nothing else uses."); }
       ui.toggle(box, "Hidden on the Map Until Turned On", ED.yes(c.START_OFF), on => setc("START_OFF", on ? "yes" : ""), "For things like Food or Lodging: they start switched off so the map stays uncrowded. Visitors can turn them on, and opening one of these places shows its category. They still show in the website's Plan Your Visit block.");
+      if (/^shrink/i.test(ED.site("MARKER_SIZE") || "")) ui.toggle(box, "Keep Full Size", ED.yes(c.FULL_SIZE), on => { setc("FULL_SIZE", on ? "yes" : ""); ED.refreshMarkers(); }, "Marker Size is Shrink to Fit. Turn this on for things visitors look for from across the room, like Restrooms, Exits or the Prize Counter: they stay full size while the rest shrink.");
       ui.toggle(box, "Ranked", ED.yes(c.RANKED), on => setc("RANKED", on ? "yes" : ""), "Passport ranks only count categories marked Ranked (when any are).");
       const n = ED.data.items.filter(i => i.CATEGORY === code).length;
       ui.buttons(box, [{ text: "Delete…", danger: true, onClick: () => {

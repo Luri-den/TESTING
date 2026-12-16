@@ -120,6 +120,7 @@
     hours: "Hours", address: "Address", home: "Back to Start View", exitEvent: "Back to Main Map", exitShort: "Exit", seeMore: "See More", eventMap: "Event Map",
     memory: "Do you have a memory of this place? Share it", happening: "Happening", tour: "Tour", trail: "Trail", placeList: "List of Places", skipList: "Skip to the List of Places", series: "Series: {name}", ofN: "{n} of {total}", legend: "Legend", stepInside: "Step Inside", inside: "Inside",
     tags: "Tags", tagsAll: "Show All", tagNone: "Nothing has those tags.", tagNoneAll: "Nothing has all of those tags.", tagShowing: "Showing {n} tagged {tags}", tagWord: "Tag", tagCount: "{n} places", tagCountOne: "1 place", tagMatchAll: "Has every checked tag", tagMatchAny: "Has any checked tag",
+    whichOne: "Which One?", showAll: "Show All {n} on the Map", matchesFor: "{n} Matches for \u201c{q}\u201d", inCategory: "Category \u00b7 {n} places",
     saveOffline: "Save for Offline Use", photoOf: "Photo {n} of {total}", prev: "Previous", next: "Next", zoomIn: "Zoom In", zoomOut: "Zoom Out"
   };
   let SITE = {};
@@ -421,10 +422,13 @@
     map.once("load", () => { MAP_LOADED = true; });
     map.on("error", e => { if (e && e.error && /tiles|style/i.test(String(e.error.message))) warn("Map background: " + e.error.message); });
     map.on("zoomend", refreshMarkerVisibility);
+    map.on("zoom", queueSize);
     map.on("moveend", () => { if (clusterOn()) cluster(); });
     map.on("movestart", e => { if (e && e.originalEvent && GROUP_VIEW) GROUP_VIEW.moved = true; });   // the visitor moved it themselves
     map.on("click", e => {            // tapping empty map closes menus and the card
       if (!e.originalEvent || e.originalEvent.target !== map.getCanvas()) return;
+      // with Shrink to Fit, a tap beside the small dots still reaches them
+      if (shrinkOn() && e.point && !touringNow) { const many = crowdAt(e.point); if (many.length === 1) { onMarkerTap(many[0]); return; } if (many.length > 1) { closeMenus(); openPickList(L("whichOne"), many); return; } }
       closeMenus();
       if (SHEET.state !== "closed") { closeSheet(); if (OPEN_GROUP) closeGroup(); }
     });
@@ -535,7 +539,7 @@
       (it.members.length ? '<span class="mk-stack" style="background:' + esc(color) + (clip ? ";clip-path:" + clip : "") + '"></span>' : "") +
       '<span class="mk-face' + (photo ? " has-photo" : "") + (effect && effect !== "none" && !REDUCED ? " fx-" + esc(effect) : "") + '" style="background:' + (photo ? esc(color) : fill ? "url(&quot;" + esc(fill) + "&quot;) center/cover, " + esc(color) : esc(color)) + ";--ring:" + esc(color) + (clip ? ";clip-path:" + clip : "") + '">' + inner + "</span>" +
       (it.members.length ? '<span class="mk-count">' + it.members.length + "</span>" : "");
-    el.addEventListener("click", ev => { ev.stopPropagation(); onMarkerTap(it); });
+    el.addEventListener("click", ev => { ev.stopPropagation(); onMarkerTap(it, ev); });
     const pimg = el.querySelector(".mk-photo");                      // photo missing: fall back to the category icon
     if (pimg) pimg.addEventListener("error", () => { const k = iconKeyFor(it); pimg.closest(".mk-face").classList.remove("has-photo"); pimg.outerHTML = k && DATA.icons.icons[k] ? '<img src="' + iconDataUrl(k, 64) + '" alt="">' : '<svg viewBox="0 0 24 24" aria-hidden="true">' + GLYPHS.pin + "</svg>"; }, { once: true });
     return el;
@@ -602,7 +606,63 @@
     });
     updateGroupLines();
     cluster();
+    measureGaps(); sizeMarkers();
   }
+  /* Marker Size (site.csv MARKER_SIZE): blank = always full size; "shrink" = Shrink to Fit. Each marker is then about as big as
+     the gap to its nearest visible neighbour at the current zoom: a crowded floor shows small dots far out and full markers up
+     close. Groups, the open place, and categories with FULL_SIZE = yes keep their full size. */
+  const shrinkOn = () => /^(shrink|fit|shrink to fit)$/i.test(String(SITE.MARKER_SIZE || "").trim());
+  const keepFull = it => it.members.length > 0 || SHEET.item === it || yes((DATA.cats.get(it.CATEGORY) || {}).FULL_SIZE);
+  const worldXY = it => { const s = Math.max(-0.9999, Math.min(0.9999, Math.sin(it.lat * Math.PI / 180))); return [(it.lng + 180) / 360 * 512, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 512]; };
+  let GAPS = new Map();          // id -> distance to the nearest visible marker, in map pixels at zoom 0
+  function measureGaps() {
+    GAPS = new Map(); if (!shrinkOn()) return;
+    const vis = []; MARKERS.forEach(({ el }, id) => { if (!el.hidden) vis.push([id, worldXY(DATA.byId.get(id))]); });
+    vis.forEach(([id, a]) => { let d = Infinity; for (const [id2, b] of vis) { if (id2 === id) continue; const k = Math.hypot(a[0] - b[0], a[1] - b[1]); if (k > 1e-9 && k < d) d = k; } GAPS.set(id, d); });
+  }
+  let sizeFrame = 0;
+  function sizeMarkers() {
+    sizeFrame = 0; if (!map) return;
+    const on = shrinkOn(), k = on ? Math.pow(2, map.getZoom()) : 0;
+    MARKERS.forEach(({ el }, id) => {
+      const it = DATA.byId.get(id), full = it.PART_OF ? 32 : yes(it.MAJOR) ? 48 : 40, gap = GAPS.get(id);
+      const sz = on && !el.hidden && !keepFull(it) && isFinite(gap) ? Math.max(12, Math.min(full, Math.round(gap * k * 0.8))) : full;
+      if (sz >= full) { if (el.style.width) { el.style.width = el.style.height = ""; } el.classList.remove("mk-dot"); return; }
+      el.style.width = el.style.height = sz + "px"; el.classList.toggle("mk-dot", sz < 26);
+    });
+  }
+  const queueSize = () => { if (!sizeFrame && shrinkOn()) sizeFrame = requestAnimationFrame(sizeMarkers); };
+  // The marker whose card is open gets a ring (and its full size)
+  let SEL = null;
+  function setSel(id) {
+    if (SEL === id) return;
+    const was = SEL && MARKERS.get(SEL); if (was) was.el.classList.remove("mk-sel");
+    SEL = id || null; const now = SEL && MARKERS.get(SEL); if (now) now.el.classList.add("mk-sel");
+    if (shrinkOn()) sizeMarkers();
+  }
+  // Everything under a tap: markers whose face is within reach of the point (at least a fingertip, 18px)
+  function crowdAt(pt) {
+    const out = [];
+    MARKERS.forEach(({ el }, id) => {
+      if (el.hidden || el.classList.contains("in-cluster")) return;
+      const it = DATA.byId.get(id); if (it.members.length) return;
+      const p = map.project([it.lng, it.lat]), d = Math.hypot(p.x - pt.x, p.y - pt.y);
+      if (d <= Math.max(18, (el.offsetWidth || 40) / 2 + 2)) out.push([d, it]);
+    });
+    return out.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  }
+  // A short list in the card: a tap that landed on several markers, all the matches of a search, or a category
+  function openPickList(title, list, note) {
+    const rows = list.slice(0, 60).map(it => {
+      const g = it.PART_OF && DATA.byId.get(it.PART_OF), sub = [(DATA.cats.get(it.CATEGORY) || {}).LABEL, g ? L("partOf") + " " + g.NAME : "", it.BLURB].filter(Boolean).join(" \u00b7 ");
+      return '<button type="button" class="result" data-id="' + esc(it.ID) + '"><span class="m-dot" style="background:' + esc(colorFor(it)) + '"></span><span><b>' + esc(it.NAME || it.ID) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span></button>";
+    }).join("");
+    openSheetHtml('<div class="c-head"><h2 class="c-title">' + esc(title) + "</h2></div>" + (note ? '<p class="c-pick-note">' + esc(note) + "</p>" : "") + '<div class="c-picks">' + rows + "</div>",
+      body => body.querySelectorAll("[data-id]").forEach(b => b.addEventListener("click", () => { const it = DATA.byId.get(b.dataset.id); highlight(null); goTo(it); })), "open");
+    highlight(list.map(shownId).filter(Boolean));
+  }
+  // what stands for a place on the map right now: the place itself, or the group it's tucked inside
+  function shownId(it) { const m = MARKERS.get(it.ID); if (m && !m.el.hidden) return it.ID; const g = it.PART_OF && DATA.byId.get(it.PART_OF); return g && g.hasPos ? g.ID : it.hasPos ? it.ID : null; }
   // Clustering: with many places, markers that would overlap become one bubble with a count, until zoomed in.
   // CLUSTER in site.csv: yes, no, or blank (on automatically past 150 places).
   const CLUSTERS = [];
@@ -654,8 +714,13 @@
     MARKERS.forEach(({ el }, id) => { el.classList.toggle("mk-hl", !!HL && HL.has(id)); el.classList.toggle("mk-dim", !!HL && !HL.has(id)); });
   }
 
-  function onMarkerTap(it) {
+  function onMarkerTap(it, ev) {
     closeMenus();
+    // a tap (not a key press) that lands on several markers at once: ask which one
+    if (ev && ev.detail && map && !it.members.length) {
+      const r = map.getContainer().getBoundingClientRect(), many = crowdAt({ x: ev.clientX - r.left, y: ev.clientY - r.top });
+      if (many.length > 1) { openPickList(L("whichOne"), many); return; }
+    }
     if (it.members.length) {
       if (OPEN_GROUP === it && SHEET.item === it) { closeGroup(); closeSheet(); return; }
       openGroup(it);
@@ -873,7 +938,7 @@
 
   function openCard(it, how) {
     if (HL && !HL.has(it.ID)) highlight(null);
-    SHEET.item = it; if (isPlain(it) && spotsWaiting()) refreshMarkerVisibility();
+    SHEET.item = it; setSel(it.ID); if (isPlain(it) && spotsWaiting()) refreshMarkerVisibility();
     const body = $("sheetBody");
     body.innerHTML = cardHtml(it);
     body.scrollTop = 0;
@@ -910,10 +975,10 @@
     document.addEventListener("keydown", key, true);
     draw(); document.body.appendChild(box); box.focus();
   }
-  function closeSheet() { const was = SHEET.item; SHEET.item = null; if (was && isPlain(was) && spotsWaiting()) refreshMarkerVisibility(); setSheet("closed"); setUrl({ place: null }); highlight(null); if (SHEET.onClose) { const f = SHEET.onClose; SHEET.onClose = null; f(); } }
+  function closeSheet() { const was = SHEET.item; SHEET.item = null; setSel(null); if (was && isPlain(was) && spotsWaiting()) refreshMarkerVisibility(); setSheet("closed"); setUrl({ place: null }); highlight(null); if (SHEET.onClose) { const f = SHEET.onClose; SHEET.onClose = null; f(); } }
   // Show any content in the card (used by feature files such as Happenings)
   function openSheetHtml(html, wire, state) {
-    SHEET.item = null; SHEET.onClose = null;
+    SHEET.item = null; SHEET.onClose = null; setSel(null);
     const body = $("sheetBody"); body.innerHTML = html; body.scrollTop = 0;
     if (wire) wire(body);
     setSheet(state || "open");
@@ -1144,7 +1209,7 @@
 
   // Pop-up menus
   let menuRefresh = null;
-  function closeMenus() { $("menuPop").hidden = true; $("searchResults").hidden = true; menuRefresh = null; }
+  function closeMenus() { $("menuPop").hidden = true; $("searchResults").hidden = true; menuRefresh = null; if (SEARCH_HL) { SEARCH_HL = false; highlight(null); } }
   function refreshOpenMenu() { if (menuRefresh && !$("menuPop").hidden) menuRefresh(); }
   function placePop(pop, anchor) {
     const r = anchor.getBoundingClientRect();
@@ -1201,16 +1266,47 @@
   }
 
   // Search: names, other names, addresses and text
-  function runSearch(q) {
-    const box = $("searchResults");
-    q = String(q || "").trim().toLowerCase();
-    if (!q) { box.hidden = true; return; }
+  // every place matching a search, best first (names that start with it, then names that contain it, then the rest)
+  function matchItems(q) {
+    q = String(q || "").trim().toLowerCase(); if (!q) return [];
     const words = q.split(/\s+/);
-    const scored = DATA.items.map(it => {
+    return DATA.items.map(it => {
       const name = (it.NAME || "").toLowerCase(), hay = [name, it.OTHER_NAMES, it.ADDRESS, it.TEXT, it.BLURB, (DATA.cats.get(it.CATEGORY) || {}).LABEL, it.tagList.map(tagLabel).join(" ")].join(" ").toLowerCase();
       if (!words.every(w => hay.includes(w))) return null;
       return { it, score: name.startsWith(q) ? 0 : name.includes(q) ? 1 : 2 };
-    }).filter(Boolean).sort((a, b) => a.score - b.score || (a.it.NAME || "").localeCompare(b.it.NAME || "")).slice(0, 8);
+    }).filter(Boolean).sort((a, b) => a.score - b.score || (a.it.NAME || "").localeCompare(b.it.NAME || ""));
+  }
+  // While typing, the matches light up on the map and everything else dims; it lifts when the search closes without a pick.
+  let SEARCH_HL = false;
+  function searchGlow(list) {
+    const ids = list.map(shownId).filter(Boolean);
+    if (ids.length) { highlight(ids); SEARCH_HL = true; } else if (SEARCH_HL) { SEARCH_HL = false; highlight(null); }
+  }
+  // All of a search's matches (or a category): listed in the card, lit on the map, and the map fitted to them
+  function showMatches(title, list) {
+    SEARCH_HL = false;
+    openPickList(title, list);
+    fitIds(list.map(shownId).filter(Boolean));
+  }
+  function fitIds(ids) {
+    const its = [...new Set(ids)].map(id => DATA.byId.get(id)).filter(i => i && i.hasPos), pts = its.map(i => [i.lng, i.lat]);
+    if (!map || !pts.length) return;
+    const own = !!DATA.map.backdrop;
+    if (pts.length === 1) map.easeTo({ center: pts[0], zoom: own ? closeZoom(its[0]) : Math.max(map.getZoom(), 15), padding: { bottom: sheetPad(), top: 120, left: desktop() ? 420 : 0, right: 0 }, duration: REDUCED ? 0 : 600 });
+    else map.fitBounds(boundsOf(pts), { padding: { top: 150, bottom: sheetPad(), left: desktop() ? 460 : 60, right: 60 }, maxZoom: own ? 21 : 16, duration: REDUCED ? 0 : 600 });
+  }
+  function runSearch(q) {
+    const box = $("searchResults"), raw = String(q || "").trim();
+    q = raw.toLowerCase();
+    if (!q) { box.hidden = true; if (SEARCH_HL) { SEARCH_HL = false; highlight(null); } return; }
+    const words = q.split(/\s+/);
+    const all = matchItems(q), scored = all.slice(0, 8), onMap = all.map(x => x.it).filter(it => shownId(it));
+    searchGlow(onMap);
+    // categories whose name matches: tapping one lights up everything in it
+    const catHits = [...DATA.cats.values()].map(c => ({ c, list: DATA.items.filter(i => i.CATEGORY === c.CODE && shownId(i)) }))
+      .filter(x => x.list.length && words.every(w => String(x.c.LABEL || x.c.CODE).toLowerCase().includes(w))).slice(0, 2);
+    const catHtml = catHits.map(x => '<button type="button" role="option" class="result" data-cat="' + esc(x.c.CODE) + '"><span class="m-dot" style="background:' + esc(x.c.COLOR || "#888") + '"></span><span><b>' + esc(x.c.LABEL || x.c.CODE) + "</b><small>" + esc(L("inCategory", { n: x.list.length })) + "</small></span></button>").join("");
+    const allHtml = onMap.length > 1 ? '<button type="button" role="option" class="result r-all" data-all="1"><span class="m-dot m-all"></span><span><b>' + esc(L("showAll", { n: onMap.length })) + "</b></span></button>" : "";
     // happenings and tours are found too
     const extra = [];
     const H = window.ETSHappenings, T = window.ETSTours;
@@ -1220,10 +1316,14 @@
     const tagHits = tagsInUse().filter(t => words.every(w => t.label.toLowerCase().includes(w))).slice(0, 3);
     const tagHtml = tagHits.map(t => '<button type="button" role="option" class="result" data-tag="' + esc(t.code) + '"><span class="m-dot m-tag"></span><span><b>' + esc(t.label) + "</b><small>" + esc(L("tagWord") + " · " + (t.n === 1 ? L("tagCountOne") : L("tagCount", { n: t.n }))) + "</small></span></button>").join("");
     const extraHtml = extra.slice(0, 5).map(x => '<button type="button" role="option" class="result" data-x="' + x.kind + '" data-xid="' + esc(x.id) + '"><span class="m-dot' + (x.kind === "tour" ? " m-route" : "") + '" style="background:' + esc(x.color || "var(--accent)") + '"></span><span><b>' + esc(x.name) + "</b><small>" + esc(x.sub) + "</small></span></button>").join("");
-    box.innerHTML = scored.length || extra.length || tagHits.length ? tagHtml + scored.map(({ it }) => {
+    box.innerHTML = scored.length || extra.length || tagHits.length || catHits.length ? allHtml + tagHtml + catHtml + scored.map(({ it }) => {
       const sub = [kindLabel(it), (DATA.cats.get(it.CATEGORY) || {}).LABEL, it.PART_OF && DATA.byId.get(it.PART_OF) ? L("partOf") + " " + DATA.byId.get(it.PART_OF).NAME : ""].filter(Boolean).join(" · ");
       return '<button type="button" role="option" class="result" data-id="' + esc(it.ID) + '"><span class="m-dot" style="background:' + esc(colorFor(it)) + '"></span><span><b>' + esc(it.NAME || it.ID) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span></button>";
     }).join("") + extraHtml : '<div class="empty">' + esc(L("noResults")) + "</div>";
+    box.querySelectorAll("[data-all]").forEach(b => b.addEventListener("click", () => { closeMenus(); $("searchInput").blur(); showMatches(L("matchesFor", { n: onMap.length, q: raw }), onMap); }));
+    box.querySelectorAll("[data-cat]").forEach(b => b.addEventListener("click", () => {
+      const x = catHits.find(y => y.c.CODE === b.dataset.cat); closeMenus(); $("searchInput").blur(); if (x) showMatches(x.c.LABEL || x.c.CODE, x.list);
+    }));
     box.querySelectorAll("[data-tag]").forEach(b => b.addEventListener("click", () => {
       closeMenus(); $("searchInput").value = ""; $("searchInput").blur();
       if (SHEET.state !== "closed") closeSheet();
@@ -1272,7 +1372,7 @@
     closeMenus();
     const place = (SITE.PLACE || "").trim();
     const title = (SITE.EVENT_TITLE || L("about")).split("{PLACE}").join(place);
-    SHEET.item = null;
+    SHEET.item = null; setSel(null);
     $("sheetBody").innerHTML = '<div class="c-head"><h2 class="c-title">' + esc(title) + "</h2></div>" +
       (DATA.items.length ? "" : '<div class="c-empty"><b>' + esc(L("emptyTitle")) + "</b><br>" + esc(L("emptyText")) + "</div>") +
       '<div class="c-text">' + paragraphs((SITE.EVENT_TEXT || "").split("{PLACE}").join(place)) + "</div>";
@@ -1319,10 +1419,7 @@
     setHome(f) { HOME_OVERRIDE = f; }, get deepLink() { return DEEP; }, get still() { return STILL; }, goHome: a => goHome(a), set noRealPlace(v) { NO_REAL_PLACE = !!v; }, get noRealPlace() { return NO_REAL_PLACE; },
     EMBED, SAFE, DEBUG, get NIGHT() { return NIGHT; }, get styleMode() { return STYLE_MODE; }, groupOf: it => it.PART_OF ? DATA.byId.get(it.PART_OF) : null,
     get openItem() { return SHEET.item; }, fixed: k => FIXED[k],
-    fitTo(ids) { const pts = ids.map(id => DATA.byId.get(id)).filter(i => i && i.hasPos).map(i => [i.lng, i.lat]);
-      if (!map || !pts.length) return;
-      if (pts.length === 1) map.easeTo({ center: pts[0], zoom: Math.max(map.getZoom(), 15), padding: { bottom: sheetPad(), top: 120, left: desktop() ? 420 : 0, right: 0 }, duration: REDUCED ? 0 : 600 });
-      else map.fitBounds(boundsOf(pts), { padding: { top: 150, bottom: sheetPad(), left: desktop() ? 460 : 60, right: 60 }, maxZoom: 16, duration: REDUCED ? 0 : 600 }); }
+    fitTo: ids => fitIds(ids), showMatches: (title, ids) => showMatches(title, ids.map(id => DATA.byId.get(id)).filter(Boolean)), matchItems: q => matchItems(q).map(x => x.it),
   };
   const STARTERS = [];
   let STARTED = false;
@@ -1382,9 +1479,13 @@
     const target = (want && DATA.byId.get(want)) || (!want && came && !EVENT ? DATA.items.find(i => String(i.INSIDE || "").toLowerCase() === came) : null);
     if (want && !target) warn("The link asked for " + want + ", which isn't on this map.");
     const go = () => {
-      const deep = !!target || !!Q.get("happening") || !!Q.get("tour"); DEEP = deep;
+      // ?show=ID|ID (the website's Search block: See All on the Map) or ?find=words: those places listed and lit up
+      const find = String(Q.get("find") || "").trim(), showIds = String(Q.get("show") || "").split("|").map(x => x.trim()).filter(Boolean);
+      const found = (showIds.length ? showIds.map(id => DATA.byId.get(id)).filter(Boolean) : find ? matchItems(find).map(x => x.it) : []).filter(it => shownId(it));
+      const deep = !!target || !!Q.get("happening") || !!Q.get("tour") || found.length > 0; DEEP = deep;
       fitStart(deep);
-      if (target) goTo(target, viaQR ? "qr" : "view"); else if (!DATA.items.length && !DATA.happenings.length) openAbout();
+      if (target) goTo(target, viaQR ? "qr" : "view"); else if (found.length) showMatches(find ? L("matchesFor", { n: found.length, q: find }) : L("includes", { n: found.length }), found);
+      else if (!DATA.items.length && !DATA.happenings.length) openAbout();
       else if (tagParam.length) setTags(tagParam);         // a ?tag= link opens on just those places
       STARTED = true; STARTERS.splice(0).forEach(f => { try { f(); } catch (e) { warn(e.message); } });
       bridge(); try { setTabIcon(); } catch (e) { /* fine */ }

@@ -67,7 +67,8 @@
   const short = f => f.properties.display_name.split(",").slice(0, 3).join(",");
   const editMap = (fn, label) => ED.change("map.json", f => { f.data = f.data || {}; fn(f.data); }, label);
   const ownMap = () => !!(ED.data.map && ED.data.map.backdrop && (ED.data.map.backdrop.floors || []).length);
-  const fitOwn = () => setTimeout(() => { if (ED.fitPlan) ED.fitPlan(true); }, 300);
+  // a Shop or Venue on its own floor plan starts with Shrink to Fit markers (Look → More Options changes it)
+  const fitOwn = () => setTimeout(() => { if (ED.fitPlan) ED.fitPlan(true); if (store.get("tut_purpose", "") === "venue" && !ED.site("MARKER_SIZE")) ED.setSite("MARKER_SIZE", "shrink", "marker size"); }, 300);
   const outlineFeature = () => { const o = ED.data.map && ED.data.map.outline; return o ? (o.type === "FeatureCollection" ? o.features[0] : o) : null; };
   const putSite = (pairs, label) => ED.change("site.csv", f => { Object.entries(pairs).forEach(([k, v]) => { const r = f.rows.find(x => x.KEY === k); if (r) r.VALUE = v; else f.rows.push({ KEY: k, VALUE: v }); }); }, label);
   const boundsNow = () => { const b = ["BOUNDS_WEST", "BOUNDS_SOUTH", "BOUNDS_EAST", "BOUNDS_NORTH"].map(k => parseFloat(S(k))); return b.every(isFinite) ? [[b[0], b[1]], [b[2], b[3]]] : null; };

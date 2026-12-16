@@ -52,7 +52,7 @@
   const COLS = {
     "site.csv": ["KEY", "VALUE"],
     "items.csv": ["ID", "KIND", "PART_OF", "NAME", "OTHER_NAMES", "ADDRESS", "YEAR_START", "YEAR_END", "LAT", "LONG", "CATEGORY", "MAJOR", "TEXT", "BLURB", "SOURCE", "CREDIT", "SERIES", "ORDER", "CHECKIN", "RADIUS", "INSIDE", "FLOOR", "ICON", "ICON_COLOR", "EFFECT", "WEBSITE", "PHONE", "HOURS", "ORG", "SHAPE", "SHOW_MEMBERS", "MEMORY_LINK", "TAGS", "STAFF_NOTE", "COMMUNITY"],
-    "categories.csv": ["CODE", "LABEL", "COLOR", "ICON", "SHAPE", "FILL", "FILL_COLOR", "FILL_COLOR2", "RANKED", "START_OFF", "COMMUNITIES"],
+    "categories.csv": ["CODE", "LABEL", "COLOR", "ICON", "SHAPE", "FILL", "FILL_COLOR", "FILL_COLOR2", "RANKED", "START_OFF", "COMMUNITIES", "FULL_SIZE"],
     "media.csv": ["ITEM_ID", "ORDER", "KIND", "FILE", "THUMB", "CAPTION", "CREDIT", "TRANSCRIPT", "SECONDS", "ANIMATION"],
     "passport.csv": ["TYPE", "ID", "TITLE", "CATEGORY", "ICON", "STARS", "RANKS", "NEEDS", "HINT", "BUTTON", "SCOPE", "TARGET", "COUNT", "REWARD", "CODE", "ORDER"],
     "tags.csv": ["CODE", "LABEL", "GROUP"],
@@ -302,7 +302,7 @@
   })();
   // a picture replaced before it was ever published doesn't need publishing
   // which copy of the program is running (shown in Help and in Update the Program), to tell at a glance whether an update took
-  ED.VERSION = "2026-12-16";
+  ED.VERSION = "2026-12-16.2";
   ED.dropPending = function (path) { if (!PENDING.has(path)) return; PENDING.delete(path); if (URLS.has(path)) { URL.revokeObjectURL(URLS.get(path)); URLS.delete(path); } idb.del(path); updateCount(); };
   ED.addPending = function (path, blob) { PENDING.set(path, blob); if (URLS.has(path)) URL.revokeObjectURL(URLS.get(path)); URLS.delete(path); idb.put(path, blob); updateCount(); };
   // where a media file can be seen right now: a fresh upload's in-browser copy, or the published file
@@ -369,6 +369,7 @@
       if (MODE && MODE.onMapClick) MODE.onMapClick([e.lngLat.lng, e.lngLat.lat], e);
     });
     ED.map = map;
+    map.on("zoom", () => { if (shrinkOn()) ED.sizeMarkers(); });
     map.once("load", () => { fitAll(false); });
   }
   function fitAll(anim) {
@@ -420,13 +421,36 @@
       m.el.classList.toggle("hl", !!HL && HL.has(it.ID));
     });
     MARKERS.forEach((m, id) => { if (!seen.has(id)) { m.marker.remove(); MARKERS.delete(id); } });
+    measureGaps(); sizeMarkers();
   };
+  // Marker Size: Shrink to Fit (the same rule as the map): each marker about as big as the gap to its nearest neighbour,
+  // a small dot far out and full size up close. The selected one, groups and Keep Full Size categories stay full.
+  const shrinkOn = () => /^shrink/i.test(String(ED.data.site.MARKER_SIZE || ""));
+  let GAPS = new Map(), sizeFrame = 0;
+  function measureGaps() {
+    GAPS = new Map(); if (!shrinkOn()) return;
+    const pts = []; MARKERS.forEach((m, id) => { const it = ED.data.byId.get(id); if (!it) return; const lat = parseFloat(it.LAT), s = Math.max(-0.9999, Math.min(0.9999, Math.sin(lat * Math.PI / 180))); pts.push([id, (parseFloat(it.LONG) + 180) / 360 * 512, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 512]); });
+    pts.forEach(a => { let d = Infinity; for (const b of pts) { if (b[0] === a[0]) continue; const k = Math.hypot(a[1] - b[1], a[2] - b[2]); if (k > 1e-9 && k < d) d = k; } GAPS.set(a[0], d); });
+  }
+  function sizeMarkers() {
+    sizeFrame = 0; if (!map) return;
+    const on = shrinkOn(), k = Math.pow(2, map.getZoom());
+    MARKERS.forEach((m, id) => {
+      const it = ED.data.byId.get(id), cat = it && ED.data.cats.get(it.CATEGORY), gap = GAPS.get(id);
+      const full = !on || !it || m.el.classList.contains("edm-group") || ED.selected === it || (cat && ED.yes(cat.FULL_SIZE)) || !isFinite(gap);
+      const sz = full ? 34 : Math.max(12, Math.min(34, Math.round(gap * k * 0.8)));
+      if (sz >= 34) { m.el.style.width = m.el.style.height = ""; m.el.classList.remove("edm-dot"); return; }
+      m.el.style.width = m.el.style.height = sz + "px"; m.el.classList.toggle("edm-dot", sz < 24);
+    });
+  }
+  ED.sizeMarkers = () => { if (!sizeFrame) sizeFrame = requestAnimationFrame(sizeMarkers); };
 
   let HL = null;          // places lit up (a happening's featured places)
   ED.setHighlight = ids => { HL = ids && ids.length ? new Set(ids) : null; ED.refreshMarkers(); };
   // Map modes: "tap the map to place it", "tap markers to add them", "tap to draw the route"
   ED.setMode = function (mode) {
-    MODE = mode;
+    const prev = MODE; MODE = mode;
+    if (prev && prev !== mode && prev.onEnd) { try { prev.onEnd(); } catch (e) { console.error(e); } }    // e.g. a preview drawn on the map goes away
     const box = $("edMode");
     if (!mode) { box.hidden = true; document.body.classList.remove("ed-moding"); ED.refreshMarkers(); return; }
     box.hidden = false; document.body.classList.add("ed-moding");

@@ -724,6 +724,7 @@ body.arrange .phbtn{display:flex}
 .schips button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
 .cn-square .schips button{border-radius:3px}
 .scount{margin:14px 0 0;font-weight:700;color:var(--muted);min-height:1.2em}
+.scountrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.scountrow .sallb{margin-top:12px;font-size:14px;padding:8px 14px}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:8px;align-items:start}
 .lay-bento .blk[data-w="1"] .sgrid,.lay-bento .blk[data-w="2"] .sgrid{grid-template-columns:1fr}
 .sr{display:flex;flex-direction:column;text-align:left;background:var(--paper);color:var(--paper-ink,var(--ink));border:1px solid var(--line);border-radius:14px;overflow:hidden;padding:0;cursor:pointer;font:inherit;text-decoration:none;transition:transform .15s,box-shadow .15s}
@@ -1526,6 +1527,9 @@ body.arrange .phbtn{display:flex}
     document.querySelectorAll('[data-scat^="' + CSS.escape(id) + '|"]').forEach(x => x.setAttribute("aria-pressed", String(x.dataset.scat.split("|")[1] === st.cat)));
     if (!l) { box.innerHTML = ""; if (cnt) cnt.textContent = ""; return; }
     if (cnt) cnt.textContent = l.length ? (st.q || st.cat ? l.length + " found" : "All " + l.length) : "";
+    // a search or a category picked: See All on the Map lights them all up on the map
+    const sall = document.querySelector('[data-sallw="' + CSS.escape(id) + '"]');
+    if (sall) sall.innerHTML = MAPS.main && l.length > 1 && (st.q || st.cat) ? '<button type="button" class="btn line sallb" data-sall="' + esc(id) + '">See All ' + l.length + " on the Map →</button>" : "";
     box.innerHTML = l.length ? '<div class="sgrid">' + l.slice(0, st.n).map(searchCard).join("") + "</div>" + (l.length > st.n ? '<p class="smore"><button type="button" class="btn line" data-smore="' + esc(id) + '">Show more (' + (l.length - st.n) + ")</button></p>" : "")
       : '<p class="snone">Nothing found' + (st.q ? " for “" + esc(st.q) + "”" : "") + ". Try fewer words, or another spelling.</p>";
     fitWide(box);
@@ -1539,7 +1543,7 @@ body.arrange .phbtn{display:flex}
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>' +
       '<input type="search" id="sq-' + esc(id) + '" data-sq="' + esc(id) + '" placeholder="' + esc(b.placeholder || "Search by name, type or tag") + '" autocomplete="off" enterkeyhint="search"></form>' +
       (chips.length > 1 ? '<div class="schips" role="group" aria-label="Show only">' + '<button type="button" data-scat="' + esc(id) + '|" aria-pressed="true">All</button>' + chips.map(code => '<button type="button" data-scat="' + esc(id) + "|" + esc(code) + '" aria-pressed="false"><i style="background:' + esc((CATS.get(code) || {}).COLOR || "var(--primary)") + '"></i>' + esc((CATS.get(code) || {}).LABEL || code) + "</button>").join("") + "</div>" : "") +
-      '<p class="scount" data-scount="' + esc(id) + '" aria-live="polite"></p><div class="sres" data-sres="' + esc(id) + '"></div>' +
+      '<div class="scountrow"><p class="scount" data-scount="' + esc(id) + '" aria-live="polite"></p><div data-sallw="' + esc(id) + '"></div></div><div class="sres" data-sres="' + esc(id) + '"></div>' +
       (!pool.length ? '<p class="empty">Search: nothing to look through yet. It finds the places and stories on your map.</p>' : "") + "</div></section>";
   };
   const fillSearches = () => document.querySelectorAll("[data-sres]").forEach(x => fillSearch(x.dataset.sres));
@@ -1865,6 +1869,11 @@ body.arrange .phbtn{display:flex}
     const po = t.closest("[data-planopen]"); if (po) { const st = planState[po.dataset.planopen]; if (st) { st.open = !st.open; renderBlocks(); } return; }
     const pm = t.closest("[data-planmore]"); if (pm) { const [id, code] = pm.dataset.planmore.split("|"), st = planState[id]; if (st) { st.more.has(code) ? st.more.delete(code) : st.more.add(code); renderBlocks(); } return; }
     const sc = t.closest("[data-scat]"); if (sc) { const [id, code] = sc.dataset.scat.split("|"), st = SRCH[id] = SRCH[id] || { q: "", cat: "", n: 24 }; st.cat = st.cat === code ? "" : code; st.n = 24; fillSearch(id); return; }
+    const sa = t.closest("[data-sall]"); if (sa) {
+      const id = sa.dataset.sall, b = blocks().find(x => x.id === id), st = SRCH[id] || {}, l = b ? searchFind(b) || [] : [];
+      const name = st.q || (CATS.get(st.cat) || {}).LABEL || "";
+      openMap("main", { show: l.map(x => x.i.ID).join("|"), find: name }, name); return;
+    }
     const sm = t.closest("[data-smore]"); if (sm) { const id = sm.dataset.smore; SRCH[id].n += 24; const k = SRCH[id].n - 24; fillSearch(id); const n = document.querySelectorAll('[data-sres="' + CSS.escape(id) + '"] .sr')[k]; if (n) n.focus(); return; }
     const sd = t.closest("[data-sd]"); if (sd) { const [id, d] = sd.dataset.sd.split("|"); schedTab[id] = +d; renderBlocks(); const n = document.getElementById("st-" + id + "-" + d); if (n) n.focus(); return; }
     const tm = t.closest("[data-tlmore]"); if (tm) { const ol = document.querySelector('[data-tl="' + CSS.escape(tm.dataset.tlmore) + '"]'); if (ol) ol.classList.add("all"); tm.parentElement.remove(); return; }

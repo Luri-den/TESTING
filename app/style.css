@@ -104,6 +104,19 @@ body:has(.sheet[data-state="peek"]) .zone-bottom, body:has(.sheet[data-state="op
 .mk-group.is-open .mk-face { box-shadow: 0 0 0 3px var(--marker-ring), 0 0 0 9px color-mix(in srgb, var(--accent) 30%, transparent); }
 .mk-group.is-open .mk-count { font-size: 0; }
 .mk-group.is-open .mk-count::after { content: "✕"; font-size: 11px; }
+/* Marker Size: Shrink to Fit. A small marker is a plain colored dot; it grows back to full as the map zooms in. */
+.mk.mk-dot .mk-face > *, .mk.mk-dot .mk-count, .mk.mk-dot .mk-stack { display: none; }
+.mk.mk-dot .mk-face { box-shadow: 0 0 0 1.5px var(--marker-ring), 0 1px 3px rgba(0,0,0,.35); }
+.mk.mk-dot .mk-face.has-photo { background-image: none; }
+/* the place whose card is open: a ring around it, drawn on the marker itself so every shape gets one */
+.mk.mk-sel { z-index: 3; }
+.mk.mk-sel::after { content: ""; position: absolute; inset: -7px; border-radius: 999px; border: 3px solid var(--accent); box-shadow: 0 0 0 2px var(--marker-ring); pointer-events: none; }
+.mk.mk-hl { z-index: 2; }
+/* a short list in the card: Which One?, a search's matches, a category */
+.c-pick-note { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+.c-picks { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 12px; }
+.result.r-all b { color: var(--accent); }
+.m-dot.m-all { background: transparent; border: 2px solid var(--accent); }
 @keyframes fx-twinkle { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.6); } }
 @keyframes fx-flash { 0%, 90%, 100% { opacity: 1; } 95% { opacity: .35; } }
 @keyframes fx-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
