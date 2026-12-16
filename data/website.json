@@ -18,7 +18,7 @@
   },
   "text": {
     "brand": "{place}",
-    "brandSub": "",
+    "brandSub": "Rush into gaming!",
     "heroEyebrow": "{place}",
     "heroTitle": "Come in and look around.",
     "heroSub": "Find anything inside, see where it is, and check when we're open.",
@@ -201,6 +201,12 @@
     {
       "id": "B8",
       "type": "contact"
+    },
+    {
+      "id": "B9",
+      "type": "map",
+      "count": 6,
+      "categories": []
     }
   ],
   "map": {
